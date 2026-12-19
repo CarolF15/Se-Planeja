@@ -1,0 +1,66 @@
+
+:root {
+  /* Cores principais */
+  --roxo: #75647F;
+  --roxo-claro: #EDE8F0;
+
+  --verde-salvia: #A2B3A0;
+  --verde-nevoa: #E8EDE4;
+
+  --terracota: #D69A73;
+  --terracota-claro: #F7EAE1;
+
+  /* Fundos */
+  --creme: #F5F1E9;
+  --superficie: #FAF7F2;
+  --branco: #FFFFFF;
+
+  /* Textos */
+  --grafite: #39383D;
+  --texto-secundario: #5C5A62;
+
+  /* Bordas */
+  --borda: #DFD9CE;
+  --borda-clara: #EAE4D8;
+
+  /* Tipografia */
+  --fonte-principal: Arial, Helvetica, sans-serif;
+
+  font-family: var(--fonte-principal);
+  color: var(--grafite);
+  background-color: var(--creme);
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--creme);
+}
+
+#root {
+  min-height: 100vh;
+  width: 100%;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: inherit;
+}
