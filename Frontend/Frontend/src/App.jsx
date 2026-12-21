@@ -12,12 +12,360 @@ function App() {
   // Controla a tela que está sendo exibida.
   const [telaAtual, setTelaAtual] = useState('inicio')
 
+  // Dados preenchidos no formulário de cadastro.
+  const [nome, setNome] = useState('')
+  const [email, setEmail] = useState('')
+  const [senha, setSenha] = useState('')
+  const [confirmarSenha, setConfirmarSenha] = useState('')
+
+  // Armazena os dados do formulário de login.
+  const [emailLogin, setEmailLogin] = useState('')
+  const [senhaLogin, setSenhaLogin] = useState('')
+
+  // Armazena a mensagem de retorno do cadastro.
+  const [mensagemCadastro, setMensagemCadastro] = useState('')
+
+  // Armazena os dados da usuária autenticada.
+  const [usuarioLogado, setUsuarioLogado] = useState(null)
+
+  // Armazena as matérias cadastradas pela usuária.
+  const [materias, setMaterias] = useState([])
+
+  // Armazena as atividades cadastradas pela usuária.
+  const [atividades, setAtividades] = useState([])
+
+  // Armazena a disponibilidade semanal da usuária.
+  const [disponibilidade, setDisponibilidade] = useState([])
+
+  // Armazena os estudos agendados no cronograma.
+  const [cronograma, setCronograma] = useState([])
+
+  // Realiza as validações iniciais do cadastro.
+  const cadastrarUsuario = async () => {
+    if (!nome || !email || !senha || !confirmarSenha) {
+      alert('Preencha todos os campos.')
+      return
+    }
+
+    if (senha !== confirmarSenha) {
+      alert('As senhas não são iguais.')
+      return
+    }
+
+    try {
+      // Envia os dados do formulário para o backend.
+      const resposta = await fetch('http://localhost:3001/usuarios', {
+        method: 'POST',
+
+        // Informa que os dados serão enviados em JSON.
+        headers: {
+          'Content-Type': 'application/json'
+        },
+
+        // Converte os dados do cadastro para JSON.
+        body: JSON.stringify({
+          nome,
+          email,
+          senha
+        })
+      })
+
+      // Converte a resposta do servidor para JSON.
+      const dados = await resposta.json()
+
+      // Verifica se o cadastro foi realizado.
+      if (!resposta.ok) {
+        alert(dados.mensagem || 'Não foi possível realizar o cadastro.')
+        return
+      }
+
+      // Limpa os campos após o cadastro bem-sucedido.
+      setNome('')
+      setEmail('')
+      setSenha('')
+      setConfirmarSenha('')
+
+      setMensagemCadastro(dados.mensagem)
+
+    } catch (erro) {
+      console.error('Erro ao cadastrar:', erro)
+      alert('Não foi possível conectar ao servidor.')
+    }
+  }
+
+  // Realiza o login da usuária.
+  const fazerLogin = async (e) => {
+    // Impede que a página seja recarregada pelo formulário.
+    e.preventDefault()
+
+    // Verifica se os campos foram preenchidos.
+    if (!emailLogin || !senhaLogin) {
+      alert('Informe seu e-mail e sua senha.')
+      return
+    }
+
+    try {
+      // Envia o e-mail e a senha para o backend.
+      const resposta = await fetch('http://localhost:3001/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          email: emailLogin,
+          senha: senhaLogin
+        })
+      })
+
+      // Converte a resposta do backend para JSON.
+      const dados = await resposta.json()
+
+      // Verifica se o login foi realizado com sucesso.
+      if (!resposta.ok) {
+        alert(dados.mensagem)
+        return
+      }
+
+      // Guarda o token de autenticação no navegador.
+      localStorage.setItem('token', dados.token)
+
+      // Guarda os dados da usuária autenticada.
+      localStorage.setItem('usuario', JSON.stringify(dados.usuario))
+
+      // Atualiza os dados da usuária no React.
+      setUsuarioLogado(dados.usuario)
+
+      // Busca as matérias da usuária.
+      buscarMaterias(dados.token)
+
+      // Busca as atividades da usuária.
+      buscarAtividades(dados.token)
+
+      // Busca a disponibilidade da usuária.
+      buscarDisponibilidade(dados.token)
+
+      // Busca o cronograma da usuária.
+      buscarCronograma(dados.token)
+
+      // Atualiza a tela para o dashboard.
+      setTelaAtual('dashboard')
+
+    } catch (erro) {
+      // Informa quando não for possível conectar ao backend.
+      alert('Não foi possível conectar ao servidor.')
+      console.error('Erro ao realizar login:', erro)
+    }
+  }
+
+  // Verifica se a usuária possui um token válido.
+  const verificarAutenticacao = async () => {
+    // Recupera o token salvo no navegador.
+    const token = localStorage.getItem('token')
+
+    // Se não existir token, não permite acessar o dashboard.
+    if (!token) {
+      setTelaAtual('acesso')
+      return
+    }
+
+    try {
+      // Envia o token para o backend validar.
+      const resposta = await fetch('http://localhost:3001/perfil', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      // Se o token for inválido ou estiver expirado,
+      // remove os dados salvos e volta para o login.
+      if (!resposta.ok) {
+        // Remove os dados quando o token não for válido.
+        localStorage.removeItem('token')
+        localStorage.removeItem('usuario')
+        setTelaAtual('acesso')
+      } else {
+        // Recupera os dados da usuária salvos no navegador.
+        const usuarioSalvo = localStorage.getItem('usuario')
+
+        if (usuarioSalvo) {
+          setUsuarioLogado(JSON.parse(usuarioSalvo))
+        }
+
+        // Busca as matérias usando o token validado.
+        buscarMaterias(token)
+
+        // Busca as atividades usando o token validado.
+        buscarAtividades(token)
+
+        // Busca a disponibilidade usando o token validado.
+        buscarDisponibilidade(token)
+
+        // Busca o cronograma usando o token validado.
+        buscarCronograma(token)
+
+        // Mantém a usuária autenticada no dashboard.
+        setTelaAtual('dashboard')
+      }
+
+    } catch (erro) {
+      console.error('Erro ao verificar autenticação:', erro)
+    }
+  }
+
+  // Encerra a sessão da usuária.
+  const fazerLogout = () => {
+    // Remove o token de autenticação.
+    localStorage.removeItem('token')
+
+    // Remove os dados da usuária.
+    localStorage.removeItem('usuario')
+
+    // Retorna para a tela inicial.
+    setTelaAtual('inicio')
+  }
+
+  // Busca as matérias cadastradas pela usuária.
+  const buscarMaterias = async (token) => {
+    try {
+      // Solicita as matérias ao backend.
+      const resposta = await fetch('http://localhost:3001/materias', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      // Converte a resposta para JSON.
+      const dados = await resposta.json()
+
+      // Mostra no console o que o backend enviou.
+      console.log('Matérias recebidas do backend:', dados.materias)
+
+      // Verifica se a consulta foi realizada com sucesso.
+      if (!resposta.ok) {
+        console.error('Erro ao buscar matérias:', dados.mensagem)
+        return
+      }
+
+      // Atualiza a lista de matérias no React.
+      setMaterias(dados.materias)
+
+    } catch (erro) {
+      console.error('Erro ao conectar com o servidor:', erro)
+    }
+  }
+
+  // Busca as atividades cadastradas pela usuária.
+  const buscarAtividades = async (token) => {
+    try {
+      // Solicita as atividades ao backend.
+      const resposta = await fetch('http://localhost:3001/atividades', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      // Converte a resposta para JSON.
+      const dados = await resposta.json()
+
+      // Verifica se a consulta foi realizada com sucesso.
+      if (!resposta.ok) {
+        console.error('Erro ao buscar atividades:', dados.mensagem)
+        return
+      }
+
+      // Atualiza a lista de atividades no React.
+      setAtividades(dados.atividades)
+
+    } catch (erro) {
+      console.error('Erro ao conectar com o servidor:', erro)
+    }
+  }
+
+  // Busca a disponibilidade semanal da usuária.
+  const buscarDisponibilidade = async (token) => {
+    try {
+      // Solicita a disponibilidade ao backend.
+      const resposta = await fetch('http://localhost:3001/disponibilidade', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      // Converte a resposta para JSON.
+      const dados = await resposta.json()
+
+      // Verifica se a consulta foi realizada com sucesso.
+      if (!resposta.ok) {
+        console.error('Erro ao buscar disponibilidade:', dados.mensagem)
+        return
+      }
+
+      // Atualiza a disponibilidade no React.
+      setDisponibilidade(dados.disponibilidade)
+
+    } catch (erro) {
+      console.error('Erro ao conectar com o servidor:', erro)
+    }
+  }
+
+  // Busca os estudos agendados no cronograma.
+  const buscarCronograma = async (token) => {
+    try {
+      // Solicita o cronograma ao backend.
+      const resposta = await fetch('http://localhost:3001/cronograma', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      // Converte a resposta para JSON.
+      const dados = await resposta.json()
+
+      // Verifica se a consulta foi realizada com sucesso.
+      if (!resposta.ok) {
+        console.error('Erro ao buscar cronograma:', dados.mensagem)
+        return
+      }
+
+      // Atualiza o cronograma no React.
+      setCronograma(dados.cronograma)
+
+    } catch (erro) {
+      console.error('Erro ao conectar com o servidor:', erro)
+    }
+  }
+
+  // Verifica a autenticação quando a aplicação é carregada.
+  useEffect(() => {
+    verificarAutenticacao()
+  }, [])
+
   // Leva a usuária até a seção escolhida na página.
   function navegarPara(secao) {
     document.getElementById(secao)?.scrollIntoView({
       behavior: 'smooth'
     })
   }
+
+  // Seleciona somente os estudos que ainda não foram concluídos.
+  const estudosPendentes = cronograma
+    .filter(estudo => !estudo.concluida)
+    .sort((a, b) => new Date(a.data_estudo) - new Date(b.data_estudo))
+
+  // Calcula o total de horas disponíveis na semana.
+  const totalHorasDisponiveis = disponibilidade.reduce(
+    (total, dia) => total + Number(dia.horas_disponiveis),
+    0
+  )
+
+  // Calcula o percentual de atividades concluídas.
+  const progressoEstudos = atividades.length > 0
+    ? Math.round(
+        (atividades.filter(
+          atividade => atividade.status === 'concluida'
+        ).length / atividades.length) * 100
+      )
+    : 0
 
   return (
     <main className="pagina-inicial" data-theme="light">
@@ -34,12 +382,14 @@ function App() {
               Entre na sua conta para continuar sua jornada.
             </p>
 
-            <form>
+            <form onSubmit={fazerLogin}>
               <label htmlFor="email-login">E-mail</label>
               <input
                 type="email"
                 id="email-login"
                 placeholder="Digite seu e-mail"
+                value={emailLogin}
+                onChange={(e) => setEmailLogin(e.target.value)}
               />
 
               <label htmlFor="senha-login">Senha</label>
@@ -47,12 +397,22 @@ function App() {
                 type="password"
                 id="senha-login"
                 placeholder="Digite sua senha"
+                value={senhaLogin}
+                onChange={(e) => setSenhaLogin(e.target.value)}
               />
 
               <button type="submit">
                 Entrar
               </button>
             </form>
+
+            <button
+              type="button"
+              className="botao-voltar-inicio"
+              onClick={() => setTelaAtual('inicio')}
+            >
+              ← Voltar ao início
+            </button>
 
             <p>
               Ainda não tem uma conta?{' '}
@@ -83,11 +443,18 @@ function App() {
 
             <form>
 
+              {mensagemCadastro && (
+                <p className="mensagem-sucesso">
+                  {mensagemCadastro}
+                </p>
+              )}
               <label htmlFor="nome-cadastro">Nome completo</label>
               <input
                 type="text"
                 id="nome-cadastro"
                 placeholder="Digite seu nome"
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
               />
 
               <label htmlFor="email-cadastro">E-mail</label>
@@ -95,13 +462,17 @@ function App() {
                 type="email"
                 id="email-cadastro"
                 placeholder="Digite seu e-mail"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
 
               <label htmlFor="senha-cadastro">Senha</label>
               <input
                 type="password"
                 id="senha-cadastro"
-                placeholder="Digite sua senha"
+                placeholder="Crie uma senha"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
               />
 
               <label htmlFor="confirmar-senha">Confirmar senha</label>
@@ -109,9 +480,11 @@ function App() {
                 type="password"
                 id="confirmar-senha"
                 placeholder="Confirme sua senha"
+                value={confirmarSenha}
+                onChange={(e) => setConfirmarSenha(e.target.value)}
               />
 
-              <button type="submit">
+              <button type="submit" onClick={cadastrarUsuario}>
                 Criar minha conta
               </button>
 
@@ -136,6 +509,38 @@ function App() {
 
       {(telaAtual === 'inicio' || telaAtual === 'apresentacao') && (
         <>
+      <header className="cabecalho-inicial">
+        <img
+          src={logoSePlaneja}
+          alt="Logo da Se Planeja"
+          className="logo-cabecalho"
+        />
+
+        <nav className="navegacao-inicial">
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          >
+            Início
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navegarPara('apresentacao')}
+          >
+            Conheça a plataforma
+          </button>
+
+          <button
+            type="button"
+            className="botao-entrar"
+            onClick={() => setTelaAtual('acesso')}
+          >
+            Entrar
+          </button>
+        </nav>
+      </header>
+
       <section className="banner-principal">
 
         <img
@@ -342,49 +747,59 @@ function App() {
           {/* CABEÇALHO */}
 
           <header className="dashboard-cabecalho">
-            <div>
-              <span className="cabecalho-etiqueta">
-                SEU ESPAÇO DE APRENDIZADO
-              </span>
-
-              <h2>Olá, vamos estudar?</h2>
-
-              <p>
-                Um novo dia para aprender e avançar na sua jornada.
-              </p>
-            </div>
-
             <div className="perfil-usuario">
+              <span>{usuarioLogado?.nome || 'Usuária'}</span>
 
-              <span>Modo demonstração</span>
-              <div className="avatar-usuario">S</div>
+              <div className="avatar-usuario">
+                {usuarioLogado?.nome?.charAt(0).toUpperCase() || 'U'}
+              </div>
+
+              <button
+                type="button"
+                onClick={fazerLogout}
+                className="botao-sair"
+              >
+                Sair
+              </button>
             </div>
           </header>
+
+          <div className="dashboard-boas-vindas">
+            <span className="cabecalho-etiqueta">
+              SEU ESPAÇO DE APRENDIZADO
+            </span>
+
+            <h2>Olá, vamos estudar?</h2>
+
+            <p>
+              Um novo dia para aprender e avançar na sua jornada.
+            </p>
+          </div>
 
           {/* CARTÕES DE RESUMO */}
 
           <section className="resumo-estudos">
             <article className="card-resumo">
               <span>Matérias cadastradas</span>
-              <strong>4</strong>
+              <strong>{materias.length}</strong>
               <p>Suas áreas de aprendizado</p>
             </article>
 
             <article className="card-resumo">
               <span>Atividades pendentes</span>
-              <strong>3</strong>
+              <strong>{atividades.length}</strong>
               <p>O que ainda precisa ser feito</p>
             </article>
 
             <article className="card-resumo">
               <span>Horas disponíveis</span>
-              <strong>2h</strong>
+              <strong>{totalHorasDisponiveis}h</strong>
               <p>Tempo disponível para estudar</p>
             </article>
 
             <article className="card-resumo">
               <span>Progresso dos estudos</span>
-              <strong>65%</strong>
+              <strong>{progressoEstudos}%</strong>
               <p>Seu desenvolvimento até aqui</p>
             </article>
           </section>
@@ -412,32 +827,27 @@ function App() {
                   <p>Pequenos passos fazem a diferença.</p>
                 </div>
 
-                <div className="atividade-item">
-                  <span className="atividade-checkbox">✓</span>
-                  <div className="atividade-info">
-                    <h4>Introdução ao JavaScript</h4>
-                    <p>Programação • 60 minutos</p>
-                    <span className="status-concluida">Concluída</span>
-                  </div>
-                </div>
+                {estudosPendentes.length > 0 ? (
+                  estudosPendentes.map(estudo => (
+                    <div className="atividade-item" key={estudo.id}>
+                      <span className="atividade-checkbox pendente"></span>
 
-                <div className="atividade-item">
-                  <span className="atividade-checkbox pendente"></span>
-                  <div className="atividade-info">
-                    <h4>Estudar estruturas de repetição</h4>
-                    <p>JavaScript • 45 minutos</p>
-                    <span className="status-andamento">Em andamento</span>
-                  </div>
-                </div>
+                      <div className="atividade-info">
+                        <h4>{estudo.titulo}</h4>
 
-                <div className="atividade-item">
-                  <span className="atividade-checkbox pendente"></span>
-                  <div className="atividade-info">
-                    <h4>Resolver exercícios de lógica</h4>
-                    <p>Lógica de programação • 30 minutos</p>
-                    <span className="status-pendente">Pendente</span>
-                  </div>
-                </div>
+                        <p>
+                          {estudo.materia} • {estudo.duracao_minutos} minutos
+                        </p>
+
+                        <span className="status-pendente">
+                          {new Date(estudo.data_estudo).toLocaleDateString('pt-BR')}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p>Você ainda não tem estudos pendentes no cronograma. Que tal organizar seu próximo passo?</p>
+                )}
               </article>
 
               {/* MINHA EVOLUÇÃO */}

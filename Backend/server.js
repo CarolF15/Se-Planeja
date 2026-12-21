@@ -8,6 +8,9 @@ require('dotenv').config();
 // Importa o Express.
 const express = require('express');
 
+// Importa a biblioteca CORS para permitir a comunicação com o frontend.
+const cors = require('cors');
+
 // Importa a conexão com o PostgreSQL.
 const pool = require('./db');
 
@@ -31,6 +34,11 @@ const app = express();
 
 // Define a porta do servidor.
 const PORT = 3001;
+
+// Permite que o frontend acesse o backend.
+app.use(cors({
+    origin: 'http://localhost:5173'
+}));
 
 // Permite receber dados em JSON.
 app.use(express.json());

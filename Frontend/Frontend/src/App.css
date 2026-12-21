@@ -240,9 +240,48 @@
 .dashboard-cabecalho {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  justify-content: flex-end;
+  margin-bottom: 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--borda-clara);
+}
+
+.perfil-usuario {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.botao-sair {
+  padding: 8px 18px;
+  border: 1px solid var(--roxo);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--roxo);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.botao-sair:hover {
+  background: var(--roxo);
+  color: white;
+}
+
+.dashboard-boas-vindas {
   margin-bottom: 28px;
+}
+
+.dashboard-boas-vindas h2 {
+  margin: 8px 0;
+  color: var(--grafite);
+  font-size: 26px;
+}
+
+.dashboard-boas-vindas p {
+  color: var(--texto-secundario);
+  font-size: 14px;
 }
 
 .cabecalho-etiqueta {
@@ -263,12 +302,6 @@
 .dashboard-cabecalho p {
   color: var(--texto-secundario);
   font-size: 14px;
-}
-
-.perfil-usuario {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 .avatar-usuario {
@@ -971,4 +1004,105 @@
 
 .formulario-acesso p button:hover {
   color: #5F5068;
+}
+
+/* Mensagem de sucesso do cadastro */
+.mensagem-sucesso {
+    background-color: #EAF0E8;
+    color: #526B55;
+    border: 1px solid #A2B3A0;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 16px 0;
+    font-size: 14px;
+    text-align: center;
+}
+
+/* Cabecalho da pagina inicial */
+.cabecalho-inicial {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 6%;
+    background-color: var(--fundo);
+    border-bottom: 1px solid var(--borda-clara);
+    gap: 24px;
+}
+
+.logo-cabecalho {
+    width: 150px;
+    height: auto;
+    object-fit: contain;
+}
+
+.navegacao-inicial {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+}
+
+.navegacao-inicial button {
+    border: none;
+    background: transparent;
+    color: var(--roxo);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.navegacao-inicial button:hover {
+    color: var(--terracota);
+}
+
+.navegacao-inicial .botao-entrar {
+    padding: 10px 24px;
+    border: 1px solid var(--roxo);
+    border-radius: 24px;
+    background-color: var(--roxo);
+    color: white;
+}
+
+.navegacao-inicial .botao-entrar:hover {
+    background-color: var(--roxo-texto);
+    color: white;
+}
+
+/* Ajustes para telas menores */
+@media (max-width: 600px) {
+    .cabecalho-inicial {
+        flex-direction: column;
+        padding: 16px 5%;
+        gap: 14px;
+    }
+
+    .logo-cabecalho {
+        width: 125px;
+    }
+
+    .navegacao-inicial {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 16px;
+    }
+}
+
+/* Botao para voltar a pagina inicial */
+.botao-voltar-inicio {
+    display: block;
+    margin: 18px auto;
+    padding: 9px 18px;
+    border: 1px solid var(--roxo);
+    border-radius: 24px;
+    background: transparent;
+    color: var(--roxo);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.botao-voltar-inicio:hover {
+    background: var(--roxo);
+    color: white;
 }
