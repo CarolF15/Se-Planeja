@@ -1,0 +1,6 @@
+BEGIN;
+
+ALTER TABLE public.cronograma
+    ADD COLUMN IF NOT EXISTS concluida_em TIMESTAMPTZ NULL;
+
+COMMIT;

@@ -28,6 +28,10 @@ const calcularPrioridade = require('./priorizacao');
 
 // Importa a função de geração de questões com Gemini.
 const gerarQuestoes = require('./questoes');
+const {
+    gerarConteudoEstudo,
+    gerarAtividadesSugeridas
+} = require('./questoes');
 
 // Cria a aplicação Express.
 const app = express();
@@ -42,7 +46,6 @@ app.use(cors({
 
 // Permite receber dados em JSON.
 app.use(express.json());
-
 
 // ==========================================
 // ROTA INICIAL
@@ -71,10 +74,9 @@ app.get('/perfil', autenticarToken, (req, res) => {
 // ROTAS DE MATÉRIAS
 // ==========================================
 
-// Cadastra uma matéria.
 app.post('/materias', autenticarToken, async (req, res) => {
     try {
-        const { nome } = req.body;
+        const { nome, objetivo, nivel, tipo_trilha } = req.body;
 
         if (typeof nome !== 'string' || !nome.trim()) {
             return res.status(400).send({
@@ -88,11 +90,40 @@ app.post('/materias', autenticarToken, async (req, res) => {
             });
         }
 
+        if (objetivo != null &&
+            (typeof objetivo !== 'string' || objetivo.trim().length > 200)) {
+            return res.status(400).send({
+                mensagem: 'O objetivo deve ter até 200 caracteres.'
+            });
+        }
+
+        const niveisPermitidos = ['iniciante', 'intermediario', 'avancado'];
+        const tiposPermitidos = ['sugerida', 'propria'];
+
+        if (nivel != null && !niveisPermitidos.includes(nivel)) {
+            return res.status(400).send({
+                mensagem: 'Informe um nível válido.'
+            });
+        }
+
+        if (tipo_trilha != null && !tiposPermitidos.includes(tipo_trilha)) {
+            return res.status(400).send({
+                mensagem: 'Informe um tipo de trilha válido.'
+            });
+        }
+
         const resultado = await pool.query(
-            `INSERT INTO materias (nome, usuario_id)
-             VALUES ($1, $2)
-             RETURNING id, nome`,
-            [nome.trim(), req.usuario.id]
+            `INSERT INTO materias
+                (nome, usuario_id, objetivo, nivel, tipo_trilha)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING id, nome, objetivo, nivel, tipo_trilha`,
+            [
+                nome.trim(),
+                req.usuario.id,
+                objetivo?.trim() || null,
+                nivel || null,
+                tipo_trilha || null
+            ]
         );
 
         res.status(201).send({
@@ -102,19 +133,16 @@ app.post('/materias', autenticarToken, async (req, res) => {
 
     } catch (erro) {
         console.error('Erro ao cadastrar matéria:', erro);
-
         res.status(500).send({
             mensagem: 'Erro interno ao cadastrar matéria.'
         });
     }
 });
 
-
-// Lista as matérias da usuária.
 app.get('/materias', autenticarToken, async (req, res) => {
     try {
         const resultado = await pool.query(
-            `SELECT id, nome
+            `SELECT id, nome, objetivo, nivel, tipo_trilha
              FROM materias
              WHERE usuario_id = $1
              ORDER BY nome ASC`,
@@ -127,19 +155,16 @@ app.get('/materias', autenticarToken, async (req, res) => {
 
     } catch (erro) {
         console.error('Erro ao listar matérias:', erro);
-
         res.status(500).send({
             mensagem: 'Erro interno ao listar matérias.'
         });
     }
 });
 
-
-// Atualiza uma matéria.
 app.put('/materias/:id', autenticarToken, async (req, res) => {
     try {
         const id = Number(req.params.id);
-        const { nome } = req.body;
+        const { nome, objetivo, nivel, tipo_trilha } = req.body;
 
         if (!Number.isInteger(id) || id <= 0) {
             return res.status(400).send({
@@ -159,12 +184,44 @@ app.put('/materias/:id', autenticarToken, async (req, res) => {
             });
         }
 
+        if (objetivo != null &&
+            (typeof objetivo !== 'string' || objetivo.trim().length > 200)) {
+            return res.status(400).send({
+                mensagem: 'O objetivo deve ter até 200 caracteres.'
+            });
+        }
+
+        const niveisPermitidos = ['iniciante', 'intermediario', 'avancado'];
+        const tiposPermitidos = ['sugerida', 'propria'];
+
+        if (nivel != null && !niveisPermitidos.includes(nivel)) {
+            return res.status(400).send({
+                mensagem: 'Informe um nível válido.'
+            });
+        }
+
+        if (tipo_trilha != null && !tiposPermitidos.includes(tipo_trilha)) {
+            return res.status(400).send({
+                mensagem: 'Informe um tipo de trilha válido.'
+            });
+        }
+
         const resultado = await pool.query(
             `UPDATE materias
-             SET nome = $1
-             WHERE id = $2 AND usuario_id = $3
-             RETURNING id, nome`,
-            [nome.trim(), id, req.usuario.id]
+             SET nome = $1,
+                 objetivo = $2,
+                 nivel = $3,
+                 tipo_trilha = $4
+             WHERE id = $5 AND usuario_id = $6
+             RETURNING id, nome, objetivo, nivel, tipo_trilha`,
+            [
+                nome.trim(),
+                objetivo?.trim() || null,
+                nivel || null,
+                tipo_trilha || null,
+                id,
+                req.usuario.id
+            ]
         );
 
         if (resultado.rows.length === 0) {
@@ -180,7 +237,6 @@ app.put('/materias/:id', autenticarToken, async (req, res) => {
 
     } catch (erro) {
         console.error('Erro ao editar matéria:', erro);
-
         res.status(500).send({
             mensagem: 'Erro interno ao editar matéria.'
         });
@@ -311,6 +367,301 @@ app.post('/atividades', autenticarToken, async (req, res) => {
     }
 });
 
+// Cadastra até quatro atividades com idempotência por usuária.
+app.post('/atividades/lote', autenticarToken, async (req, res) => {
+    if (
+        !req.body ||
+        typeof req.body !== 'object' ||
+        Array.isArray(req.body) ||
+        !Array.isArray(req.body.atividades)
+    ) {
+        return res.status(400).json({
+            mensagem: 'Envie uma lista de atividades válida.'
+        });
+    }
+
+    const atividadesRecebidas = req.body.atividades;
+    if (atividadesRecebidas.length < 1 || atividadesRecebidas.length > 4) {
+        return res.status(400).json({
+            mensagem: 'Envie entre uma e quatro atividades por requisição.'
+        });
+    }
+
+    const dificuldadesValidas = ['baixa', 'media', 'alta'];
+    const chavesDaRequisicao = new Set();
+    const atividadesValidadas = [];
+
+    for (let indice = 0; indice < atividadesRecebidas.length; indice += 1) {
+        const atividade = atividadesRecebidas[indice];
+        const numeroAtividade = indice + 1;
+
+        if (!atividade || typeof atividade !== 'object' || Array.isArray(atividade)) {
+            return res.status(400).json({
+                mensagem: `A atividade ${numeroAtividade} é inválida.`
+            });
+        }
+
+        const {
+            chave_idempotencia,
+            titulo,
+            materia_id,
+            conteudo,
+            prazo,
+            dificuldade,
+            tempo_estimado
+        } = atividade;
+
+        if (
+            typeof chave_idempotencia !== 'string' ||
+            !/^[A-Za-z0-9._:-]{1,128}$/.test(chave_idempotencia)
+        ) {
+            return res.status(400).json({
+                mensagem: `Informe uma chave de idempotência válida para a atividade ${numeroAtividade}.`
+            });
+        }
+
+        // Mantém exatamente a chave recebida, sem modificações.
+        const chaveIdempotencia = chave_idempotencia;
+
+        if (chavesDaRequisicao.has(chaveIdempotencia)) {
+            return res.status(400).json({
+                mensagem: 'Cada atividade do lote deve ter uma chave de idempotência única.'
+            });
+        }
+        chavesDaRequisicao.add(chaveIdempotencia);
+
+        if (
+            typeof titulo !== 'string' ||
+            !titulo.trim() ||
+            titulo.trim().length > 150
+        ) {
+            return res.status(400).json({
+                mensagem: `Informe um título válido de até 150 caracteres para a atividade ${numeroAtividade}.`
+            });
+        }
+
+        if (
+            typeof conteudo !== 'string' ||
+            !conteudo.trim() ||
+            conteudo.trim().length > 10000
+        ) {
+            return res.status(400).json({
+                mensagem: `Informe um conteúdo válido de até 10000 caracteres para a atividade ${numeroAtividade}.`
+            });
+        }
+
+        if (!Number.isInteger(materia_id) || materia_id <= 0) {
+            return res.status(400).json({
+                mensagem: `Informe uma matéria válida para a atividade ${numeroAtividade}.`
+            });
+        }
+
+        if (!dificuldadesValidas.includes(dificuldade)) {
+            return res.status(400).json({
+                mensagem: `Informe uma dificuldade válida para a atividade ${numeroAtividade}.`
+            });
+        }
+
+        if (
+            !Number.isInteger(tempo_estimado) ||
+            tempo_estimado < 1 ||
+            tempo_estimado > 1440
+        ) {
+            return res.status(400).json({
+                mensagem: `O tempo estimado da atividade ${numeroAtividade} deve ser um inteiro entre 1 e 1440 minutos.`
+            });
+        }
+
+        let prazoValidado = null;
+        if (prazo !== undefined && prazo !== null && prazo !== '') {
+            if (
+                typeof prazo !== 'string' ||
+                !/^\d{4}-\d{2}-\d{2}$/.test(prazo)
+            ) {
+                return res.status(400).json({
+                    mensagem: `Informe um prazo válido no formato AAAA-MM-DD para a atividade ${numeroAtividade}.`
+                });
+            }
+
+            const ano = Number(prazo.slice(0, 4));
+            const dataPrazo = new Date(`${prazo}T00:00:00.000Z`);
+            if (
+                ano < 1 ||
+                Number.isNaN(dataPrazo.getTime()) ||
+                dataPrazo.toISOString().slice(0, 10) !== prazo
+            ) {
+                return res.status(400).json({
+                    mensagem: `Informe uma data de prazo válida para a atividade ${numeroAtividade}.`
+                });
+            }
+
+            prazoValidado = prazo;
+        }
+
+        atividadesValidadas.push({
+            chave_idempotencia: chaveIdempotencia,
+            titulo: titulo.trim(),
+            materia_id,
+            conteudo: conteudo.trim(),
+            prazo: prazoValidado,
+            dificuldade,
+            tempo_estimado
+        });
+    }
+
+    const usuarioId = Number(req.usuario.id);
+    if (!Number.isInteger(usuarioId) || usuarioId <= 0) {
+        return res.status(401).json({
+            mensagem: 'Não foi possível identificar a usuária autenticada.'
+        });
+    }
+
+    let conexao;
+    try {
+        conexao = await pool.connect();
+        await conexao.query('BEGIN');
+
+        const materiasSolicitadas = [...new Set(
+            atividadesValidadas.map(atividade => atividade.materia_id)
+        )];
+        const materiasDaUsuaria = await conexao.query(
+            `SELECT id
+             FROM materias
+             WHERE usuario_id = $1
+               AND id = ANY($2::integer[])
+             FOR SHARE`,
+            [usuarioId, materiasSolicitadas]
+        );
+
+        if (materiasDaUsuaria.rows.length !== materiasSolicitadas.length) {
+            await conexao.query('ROLLBACK');
+            return res.status(404).json({
+                mensagem: 'Uma ou mais matérias não foram encontradas.'
+            });
+        }
+
+        const resultados = [];
+        for (let indice = 0; indice < atividadesValidadas.length; indice += 1) {
+            const atividade = atividadesValidadas[indice];
+            const savepoint = `atividade_lote_${indice + 1}`;
+            await conexao.query(`SAVEPOINT ${savepoint}`);
+
+            try {
+                let resultadoItem;
+                const insercao = await conexao.query(
+                    `INSERT INTO atividades
+                     (usuario_id, chave_idempotencia, titulo, materia_id,
+                      conteudo, prazo, dificuldade, tempo_estimado, status)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pendente')
+                     ON CONFLICT (usuario_id, chave_idempotencia) DO NOTHING
+                     RETURNING *`,
+                    [
+                        usuarioId,
+                        atividade.chave_idempotencia,
+                        atividade.titulo,
+                        atividade.materia_id,
+                        atividade.conteudo,
+                        atividade.prazo,
+                        atividade.dificuldade,
+                        atividade.tempo_estimado
+                    ]
+                );
+
+                if (insercao.rows.length > 0) {
+                    resultadoItem = {
+                        chave_idempotencia: atividade.chave_idempotencia,
+                        status: 'criada',
+                        atividade: insercao.rows[0]
+                    };
+                } else {
+                    const existente = await conexao.query(
+                        `SELECT *
+                         FROM atividades
+                         WHERE usuario_id = $1
+                           AND chave_idempotencia = $2`,
+                        [usuarioId, atividade.chave_idempotencia]
+                    );
+
+                    if (existente.rows.length === 0) {
+                        throw new Error('Registro idempotente não encontrado após conflito.');
+                    }
+
+                    resultadoItem = {
+                        chave_idempotencia: atividade.chave_idempotencia,
+                        status: 'ja_existente',
+                        arquivada: Boolean(existente.rows[0].arquivada_em),
+                        ...(existente.rows[0].arquivada_em
+                            ? { mensagem: 'A atividade já existe, mas está arquivada.' }
+                            : {}),
+                        atividade: existente.rows[0]
+                    };
+                }
+
+                await conexao.query(`RELEASE SAVEPOINT ${savepoint}`);
+                resultados.push(resultadoItem);
+            } catch (erroItem) {
+                if (erroItem.code === '42P10' || erroItem.code === '42703') {
+                    throw erroItem;
+                }
+
+                await conexao.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+                await conexao.query(`RELEASE SAVEPOINT ${savepoint}`);
+                console.error(
+                    'Falha ao cadastrar item do lote:',
+                    erroItem.code || erroItem.message
+                );
+                resultados.push({
+                    chave_idempotencia: atividade.chave_idempotencia,
+                    status: 'erro',
+                    mensagem: 'Não foi possível cadastrar esta atividade.'
+                });
+            }
+        }
+
+        await conexao.query('COMMIT');
+
+        const resumo = {
+            total: resultados.length,
+            criadas: resultados.filter(item => item.status === 'criada').length,
+            ja_existentes: resultados.filter(item => item.status === 'ja_existente').length,
+            falhas: resultados.filter(item => item.status === 'erro').length
+        };
+
+        return res.status(resumo.falhas > 0 ? 207 : 200).json({
+            mensagem: resumo.falhas > 0
+                ? 'O lote foi processado com falhas em alguns itens.'
+                : 'O lote foi processado com sucesso.',
+            resumo,
+            resultados
+        });
+    } catch (erro) {
+        if (conexao) {
+            try {
+                await conexao.query('ROLLBACK');
+            } catch (erroRollback) {
+                console.error(
+                    'Falha ao desfazer transação do lote:',
+                    erroRollback.code || erroRollback.message
+                );
+            }
+        }
+
+        console.error(
+            'Erro ao cadastrar atividades em lote:',
+            erro.code || erro.message
+        );
+        return res.status(500).json({
+            mensagem: erro.code === '42P10' || erro.code === '42703'
+                ? 'O banco ainda não está preparado para cadastro idempotente. Execute a migração antes de usar esta rota.'
+                : 'Não foi possível processar o lote de atividades.'
+        });
+    } finally {
+        if (conexao) {
+            conexao.release();
+        }
+    }
+});
+
 
 // Lista atividades e calcula suas prioridades.
 app.get('/atividades', autenticarToken, async (req, res) => {
@@ -321,6 +672,7 @@ app.get('/atividades', autenticarToken, async (req, res) => {
              INNER JOIN materias
                 ON atividades.materia_id = materias.id
              WHERE materias.usuario_id = $1
+               AND atividades.arquivada_em IS NULL
              ORDER BY atividades.id`,
             [req.usuario.id]
         );
@@ -425,6 +777,7 @@ app.put('/atividades/:id', autenticarToken, async (req, res) => {
                  FROM materias
                  WHERE usuario_id = $9
              )
+             AND arquivada_em IS NULL
              RETURNING *`,
             [
                 titulo.trim(),
@@ -460,7 +813,7 @@ app.put('/atividades/:id', autenticarToken, async (req, res) => {
 });
 
 
-// Exclui uma atividade.
+// Arquiva uma atividade sem remover registros relacionados.
 app.delete('/atividades/:id', autenticarToken, async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -472,33 +825,53 @@ app.delete('/atividades/:id', autenticarToken, async (req, res) => {
         }
 
         const resultado = await pool.query(
-            `DELETE FROM atividades
+            `UPDATE atividades
+             SET arquivada_em = CURRENT_TIMESTAMP
              WHERE id = $1
              AND materia_id IN (
                  SELECT id
                  FROM materias
                  WHERE usuario_id = $2
              )
+             AND arquivada_em IS NULL
              RETURNING *`,
             [id, req.usuario.id]
         );
 
         if (resultado.rows.length === 0) {
+            const atividadeArquivada = await pool.query(
+                `SELECT atividades.id, atividades.arquivada_em
+                 FROM atividades
+                 INNER JOIN materias ON atividades.materia_id = materias.id
+                 WHERE atividades.id = $1
+                   AND materias.usuario_id = $2
+                   AND atividades.arquivada_em IS NOT NULL`,
+                [id, req.usuario.id]
+            );
+
+            if (atividadeArquivada.rows.length > 0) {
+                return res.status(200).send({
+                    mensagem: 'A atividade já estava arquivada. O histórico foi preservado.',
+                    ja_arquivada: true,
+                    atividade: atividadeArquivada.rows[0]
+                });
+            }
+
             return res.status(404).send({
                 mensagem: 'Atividade não encontrada.'
             });
         }
 
         res.status(200).send({
-            mensagem: 'Atividade excluída com sucesso!',
+            mensagem: 'Atividade arquivada com sucesso. O histórico foi preservado.',
             atividade: resultado.rows[0]
         });
 
     } catch (erro) {
-        console.error('Erro ao excluir atividade:', erro);
+        console.error('Erro ao arquivar atividade:', erro);
 
         res.status(500).send({
-            mensagem: 'Erro ao excluir atividade.'
+            mensagem: 'Erro ao arquivar atividade.'
         });
     }
 });
@@ -717,10 +1090,12 @@ app.get('/cronograma', autenticarToken, async (req, res) => {
                 c.id,
                 c.atividade_id,
                 a.titulo,
+                a.status AS status_atividade,
                 m.nome AS materia,
                 c.data_estudo,
                 c.duracao_minutos,
-                c.concluida
+                c.concluida,
+                c.concluida_em
              FROM cronograma c
              INNER JOIN atividades a ON c.atividade_id = a.id
              INNER JOIN materias m ON a.materia_id = m.id
@@ -750,49 +1125,116 @@ app.get('/cronograma', autenticarToken, async (req, res) => {
 // ==========================================
 
 app.patch('/cronograma/:id/concluir', autenticarToken, async (req, res) => {
+    let conexao;
+
     try {
         // Recupera o ID da usuária autenticada.
         const usuarioId = req.usuario.id;
 
         // Recupera o ID do registro do cronograma pela URL.
-        const cronogramaId = req.params.id;
+        const cronogramaId = Number(req.params.id);
 
-        // Atualiza somente se o cronograma pertencer à usuária.
-        const resultado = await pool.query(
-            `UPDATE cronograma c
-             SET concluida = true
-             FROM atividades a
+        if (!Number.isInteger(cronogramaId) || cronogramaId <= 0) {
+            return res.status(400).send({
+                mensagem: 'ID do estudo inválido.'
+            });
+        }
+
+        conexao = await pool.connect();
+        await conexao.query('BEGIN');
+
+        // Bloqueia somente a ocorrência solicitada e sua atividade, ambas
+        // verificadas pela propriedade da matéria da usuária autenticada.
+        const statusSolicitado = req.body?.status || 'concluida';
+        const statusValidos = ['pendente', 'em andamento', 'concluida'];
+        if (!statusValidos.includes(statusSolicitado)) {
+            await conexao.query('ROLLBACK');
+            return res.status(400).send({ mensagem: 'Status do estudo inválido.' });
+        }
+
+        const estudoEncontrado = await conexao.query(
+            `SELECT c.id, c.atividade_id, c.concluida, a.arquivada_em
+             FROM cronograma c
+             INNER JOIN atividades a ON c.atividade_id = a.id
              INNER JOIN materias m ON a.materia_id = m.id
-             WHERE c.atividade_id = a.id
-               AND m.usuario_id = $1
-               AND c.id = $2
-             RETURNING
-                c.id,
-                c.atividade_id,
-                c.data_estudo,
-                c.duracao_minutos,
-                c.concluida`,
-            [usuarioId, cronogramaId]
+             WHERE c.id = $1 AND m.usuario_id = $2
+             FOR UPDATE OF c, a`,
+            [cronogramaId, usuarioId]
         );
 
-        // Verifica se o registro foi encontrado.
-        if (resultado.rows.length === 0) {
+        if (estudoEncontrado.rows.length === 0) {
+            await conexao.query('ROLLBACK');
             return res.status(404).send({
                 mensagem: 'Estudo não encontrado no seu cronograma.'
             });
         }
 
+        const atividadeId = estudoEncontrado.rows[0].atividade_id;
+
+        const concluida = statusSolicitado === 'concluida';
+        const resultadoEstudo = await conexao.query(
+            `UPDATE cronograma
+             SET concluida = $3,
+                 concluida_em = CASE
+                     WHEN $3 THEN COALESCE(concluida_em, CURRENT_TIMESTAMP)
+                     ELSE NULL
+                 END
+             WHERE id = $1 AND atividade_id = $2
+             RETURNING id, atividade_id, data_estudo, duracao_minutos, concluida, concluida_em`,
+            [cronogramaId, atividadeId, concluida]
+        );
+
+        // O status da atividade permanece separado do estado individual da
+        // ocorrência, mas acompanha a escolha da usuária para esta ação.
+        let atividadeAtualizada = null;
+        if (estudoEncontrado.rows[0].arquivada_em === null) {
+            const resultadoAtividade = await conexao.query(
+                `UPDATE atividades
+                 SET status = $3
+                 WHERE id = $1
+                   AND materia_id IN (
+                       SELECT id FROM materias WHERE usuario_id = $2
+                   )
+                   AND arquivada_em IS NULL
+                 RETURNING *`,
+                [atividadeId, usuarioId, statusSolicitado]
+            );
+
+            if (resultadoAtividade.rows.length === 0) {
+                throw new Error('Não foi possível atualizar o status da atividade.');
+            }
+
+            atividadeAtualizada = resultadoAtividade.rows[0];
+        }
+
+        if (resultadoEstudo.rows.length === 0) {
+            throw new Error('Não foi possível concluir o estudo e a atividade.');
+        }
+
+        await conexao.query('COMMIT');
+
         return res.status(200).send({
-            mensagem: 'Estudo marcado como concluído!',
-            estudo: resultado.rows[0]
+            mensagem: concluida ? 'Estudo marcado como concluído!' : 'Status do estudo atualizado!',
+            estudo: resultadoEstudo.rows[0],
+            atividade: atividadeAtualizada
         });
 
     } catch (erro) {
+        if (conexao) {
+            try {
+                await conexao.query('ROLLBACK');
+            } catch (erroRollback) {
+                console.error('Erro ao desfazer conclusão do estudo:', erroRollback);
+            }
+        }
+
         console.error('Erro ao concluir estudo:', erro);
 
         return res.status(500).send({
             mensagem: 'Erro ao marcar estudo como concluído.'
         });
+    } finally {
+        conexao?.release();
     }
 });
 
@@ -867,6 +1309,7 @@ app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
              INNER JOIN materias
                 ON atividades.materia_id = materias.id
              WHERE materias.usuario_id = $1
+             AND atividades.arquivada_em IS NULL
              AND atividades.status IN ('pendente', 'em andamento')`,
             [usuarioId]
         );
@@ -911,10 +1354,10 @@ app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
             horasPorDia[item.dia_semana] = Number(item.horas_disponiveis) * 60;
         });
 
-        // Cria os próximos sete dias, começando amanhã.
+        // Cria os próximos sete dias, começando hoje.
         const dias = [];
 
-        for (let i = 1; i <= 7; i++) {
+        for (let i = 0; i < 7; i++) {
             const data = new Date();
 
             data.setHours(0, 0, 0, 0);
@@ -935,6 +1378,29 @@ app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
                 minutos_ocupados: 0
             });
         }
+
+        // Mantém ocupados os horários já existentes de atividades arquivadas.
+        const horariosArquivados = await pool.query(
+            `SELECT c.data_estudo, COALESCE(SUM(c.duracao_minutos), 0)::integer AS minutos_reservados
+             FROM cronograma c
+             INNER JOIN atividades a ON c.atividade_id = a.id
+             INNER JOIN materias m ON a.materia_id = m.id
+             WHERE m.usuario_id = $1
+               AND a.arquivada_em IS NOT NULL
+               AND c.data_estudo BETWEEN $2 AND $3
+             GROUP BY c.data_estudo`,
+            [usuarioId, dias[0].data, dias[6].data]
+        );
+
+        const minutosReservadosPorData = new Map(
+            horariosArquivados.rows.map(item => [
+                String(item.data_estudo).slice(0, 10),
+                Number(item.minutos_reservados)
+            ])
+        );
+        dias.forEach(dia => {
+            dia.minutos_ocupados = minutosReservadosPorData.get(dia.data) || 0;
+        });
 
         // Calcula a prioridade de cada atividade e ordena da maior para a menor.
         const atividadesOrdenadas = atividades.rows
@@ -1036,6 +1502,7 @@ app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
                  WHERE c.atividade_id = a.id
                  AND a.materia_id = m.id
                  AND m.usuario_id = $1
+                 AND a.arquivada_em IS NULL
                  AND c.data_estudo BETWEEN $2 AND $3
                  AND c.concluida = false`,
                 [usuarioId, dias[0].data, dias[6].data]
@@ -1254,6 +1721,227 @@ app.get('/teste-banco', async (req, res) => {
 // GERAR EXERCÍCIOS COM GEMINI
 // ==========================================
 
+app.post('/atividades/conteudo/sugerir', autenticarToken, async (req, res) => {
+    try {
+        const {
+            titulo,
+            materia_id,
+            dificuldade,
+            tempo_estimado
+        } = req.body;
+
+        if (
+            typeof titulo !== 'string' || !titulo.trim() ||
+            !Number.isInteger(materia_id) || materia_id <= 0 ||
+            !Number.isInteger(tempo_estimado) || tempo_estimado <= 0
+        ) {
+            return res.status(400).json({
+                mensagem: 'Preencha corretamente os dados da atividade.'
+            });
+        }
+
+        const dificuldadesValidas = ['baixa', 'media', 'alta'];
+
+        if (!dificuldadesValidas.includes(dificuldade)) {
+            return res.status(400).json({
+                mensagem: 'Dificuldade inválida.'
+            });
+        }
+
+        const materia = await pool.query(
+            `SELECT nome, objetivo, nivel
+             FROM materias
+             WHERE id = $1 AND usuario_id = $2`,
+            [materia_id, req.usuario.id]
+        );
+
+        if (materia.rows.length === 0) {
+            return res.status(404).json({
+                mensagem: 'Matéria não encontrada.'
+            });
+        }
+
+        const conteudoSugerido = await gerarConteudoEstudo(
+            titulo.trim(),
+            materia.rows[0].nome,
+            materia.rows[0].objetivo,
+            materia.rows[0].nivel,
+            dificuldade,
+            tempo_estimado
+        );
+
+        return res.status(200).json({
+            conteudo_sugerido: conteudoSugerido
+        });
+    } catch (erro) {
+        console.error('Erro ao sugerir conteúdo de estudo:', erro);
+
+        const codigoErro = erro?.code || erro?.cause?.code;
+        const erroDeTimeout =
+            erro?.name === 'AbortError' ||
+            erro?.name === 'TimeoutError' ||
+            codigoErro === 'ETIMEDOUT' ||
+            codigoErro === 'UND_ERR_CONNECT_TIMEOUT';
+        const errosDeConexao = [
+            'ECONNRESET',
+            'ECONNREFUSED',
+            'EHOSTUNREACH',
+            'ENETUNREACH',
+            'ENOTFOUND',
+            'EAI_AGAIN'
+        ];
+        const erroDeConexao =
+            errosDeConexao.includes(codigoErro) ||
+            erro?.message === 'fetch failed';
+        const status = erroDeTimeout ? 504 : erroDeConexao ? 502 : 500;
+
+        return res.status(status).json({
+            mensagem: 'Não foi possível gerar a sugestão agora. Tente novamente.'
+        });
+    }
+});
+
+app.post('/atividades/planejamento/sugerir', autenticarToken, async (req, res) => {
+    try {
+        if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+            return res.status(400).json({
+                mensagem: 'Informe os dados para gerar as atividades sugeridas.'
+            });
+        }
+
+        const {
+            materia_id,
+            nivel_conhecimento,
+            objetivo_aprendizado,
+            titulos_existentes
+        } = req.body;
+
+        if (!Number.isInteger(materia_id) || materia_id <= 0) {
+            return res.status(400).json({
+                mensagem: 'Selecione uma matéria válida.'
+            });
+        }
+
+        const niveisValidos = ['iniciante', 'intermediario', 'avancado'];
+
+        if (
+            nivel_conhecimento != null &&
+            !niveisValidos.includes(nivel_conhecimento)
+        ) {
+            return res.status(400).json({
+                mensagem: 'Informe um nível de conhecimento válido.'
+            });
+        }
+
+        if (
+            objetivo_aprendizado != null &&
+            (
+                typeof objetivo_aprendizado !== 'string' ||
+                objetivo_aprendizado.trim().length > 200
+            )
+        ) {
+            return res.status(400).json({
+                mensagem: 'O objetivo de aprendizagem deve ter até 200 caracteres.'
+            });
+        }
+
+        if (
+            titulos_existentes !== undefined &&
+            (
+                !Array.isArray(titulos_existentes) ||
+                titulos_existentes.length > 100 ||
+                titulos_existentes.some(titulo =>
+                    typeof titulo !== 'string' ||
+                    !titulo.trim() ||
+                    titulo.trim().length > 120
+                )
+            )
+        ) {
+            return res.status(400).json({
+                mensagem: 'A lista de títulos existentes é inválida.'
+            });
+        }
+
+        const resultadoMateria = await pool.query(
+            `SELECT nome, objetivo, nivel
+             FROM materias
+             WHERE id = $1 AND usuario_id = $2`,
+            [materia_id, req.usuario.id]
+        );
+
+        if (resultadoMateria.rows.length === 0) {
+            return res.status(404).json({
+                mensagem: 'Matéria não encontrada.'
+            });
+        }
+
+        const materia = resultadoMateria.rows[0];
+        const nivelConhecimento = nivel_conhecimento || materia.nivel || 'iniciante';
+
+        if (!niveisValidos.includes(nivelConhecimento)) {
+            return res.status(500).json({
+                mensagem: 'A matéria não possui um nível de conhecimento válido.'
+            });
+        }
+
+        let sugestoes;
+
+        try {
+            sugestoes = await gerarAtividadesSugeridas({
+                nomeMateria: materia.nome,
+                objetivoMateria: materia.objetivo,
+                nivelConhecimento,
+                objetivoAprendizado: objetivo_aprendizado || '',
+                titulosExistentes: titulos_existentes || []
+            });
+        } catch (erro) {
+            const mensagemTecnica = String(erro?.message || erro);
+            const chaveGroq = process.env.GROQ_API_KEY;
+            const mensagemSegura = chaveGroq
+                ? mensagemTecnica.split(chaveGroq).join('[REDACTED]')
+                : mensagemTecnica;
+            let detalheGroq = {};
+            try {
+                detalheGroq = JSON.parse(mensagemTecnica);
+            } catch {
+                // A mensagem do SDK pode não estar em formato JSON.
+            }
+            const statusGroq = Number(
+                erro?.status ?? erro?.code ?? detalheGroq?.error?.code
+            );
+            const statusTextoGroq = detalheGroq?.error?.status;
+            const codigoRede = String(erro?.code ?? erro?.cause?.code ?? '').toUpperCase();
+            const erroDeTransporteTemporario =
+                ['ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'EAI_AGAIN', 'ENETUNREACH']
+                    .includes(codigoRede) ||
+                /fetch failed|timeout|aborted/i.test(mensagemTecnica);
+            const temporariamenteIndisponivel =
+                [408, 429, 500, 502, 503, 504].includes(statusGroq) ||
+                ['UNAVAILABLE', 'DEADLINE_EXCEEDED', 'RESOURCE_EXHAUSTED'].includes(statusTextoGroq) ||
+                erroDeTransporteTemporario;
+            console.error('Falha ao gerar planejamento de atividades:', {
+                codigo: erro?.status ?? erro?.code ?? null,
+                mensagem: mensagemSegura
+            });
+            return res.status(502).json({
+                ...(temporariamenteIndisponivel && {
+                    codigo: 'GROQ_TEMPORARIAMENTE_INDISPONIVEL'
+                }),
+                mensagem: 'Não foi possível gerar as sugestões agora. Tente novamente.'
+            });
+        }
+
+        return res.status(200).json({
+            sugestoes
+        });
+    } catch (erro) {
+        console.error('Erro ao preparar sugestões de atividades:', erro);
+        return res.status(500).json({
+            mensagem: 'Não foi possível preparar as sugestões de atividades.'
+        });
+    }
+});
+
 app.post('/atividades/:id/exercicios/gerar', autenticarToken, async (req, res) => {
     try {
         // Valida o ID da atividade.
@@ -1275,6 +1963,7 @@ app.post('/atividades/:id/exercicios/gerar', autenticarToken, async (req, res) =
              INNER JOIN materias
                 ON atividades.materia_id = materias.id
              WHERE atividades.id = $1
+             AND atividades.arquivada_em IS NULL
              AND materias.usuario_id = $2`,
             [atividadeId, usuarioId]
         );

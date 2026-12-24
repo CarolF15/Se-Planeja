@@ -1,16 +1,117 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
 // Imagens da identidade visual
 import bannerSePlaneja from './assets/banner-se-planeja.png'
 import logoSePlaneja from './assets/logo-se-planeja.png'
 import iconeSePlaneja from './assets/icone-se-planeja.png'
+
+function FeedbackMessage({ feedback, onDismiss }) {
+  useEffect(() => {
+    if (!feedback || feedback.tipo === 'erro' || feedback.tipo === 'aviso') return undefined
+    const timer = window.setTimeout(onDismiss, 5000)
+    return () => window.clearTimeout(timer)
+  }, [feedback, onDismiss])
+
+  if (!feedback) return null
+  const icones = { sucesso: '✓', erro: '!', aviso: '△', informacao: 'i' }
+  const urgente = feedback.tipo === 'erro' || feedback.tipo === 'aviso'
+
+  return (
+    <div className={`feedback-integrado feedback-${feedback.tipo}`} role={urgente ? 'alert' : 'status'} aria-live={urgente ? 'assertive' : 'polite'}>
+      <span className="feedback-icone" aria-hidden="true">{icones[feedback.tipo] || icones.informacao}</span>
+      <p>{feedback.mensagem}</p>
+      <button type="button" className="feedback-fechar" onClick={onDismiss} aria-label="Dispensar mensagem">×</button>
+    </div>
+  )
+}
+
+function ConfirmationDialog({ confirmation, onCancel, onConfirm }) {
+  const cancelRef = useRef(null)
+  const confirmRef = useRef(null)
+
+  useEffect(() => {
+    if (!confirmation) return undefined
+    cancelRef.current?.focus()
+    return undefined
+  }, [confirmation])
+
+  if (!confirmation) return null
+
+  const handleKeyDown = evento => {
+    if (evento.key === 'Escape' && !confirmation.submitting) {
+      evento.preventDefault()
+      onCancel()
+    } else if (evento.key === 'Tab') {
+      const first = cancelRef.current
+      const last = confirmRef.current
+      if (evento.shiftKey && document.activeElement === first) {
+        evento.preventDefault()
+        last?.focus()
+      } else if (!evento.shiftKey && document.activeElement === last) {
+        evento.preventDefault()
+        first?.focus()
+      }
+    }
+  }
+
+  return (
+    <div className="confirmacao-overlay" onMouseDown={evento => { if (evento.target === evento.currentTarget && !confirmation.submitting) onCancel() }}>
+      <section className="confirmacao-dialogo" role="dialog" aria-modal="true" aria-labelledby="confirmacao-titulo" aria-describedby="confirmacao-descricao" onKeyDown={handleKeyDown}>
+        <h2 id="confirmacao-titulo">{confirmation.titulo}</h2>
+        <p id="confirmacao-descricao">{confirmation.descricao}</p>
+        <div className="confirmacao-acoes">
+          <button ref={cancelRef} type="button" className="confirmacao-cancelar" onClick={onCancel} disabled={confirmation.submitting}>Cancelar</button>
+          <button ref={confirmRef} type="button" className="confirmacao-confirmar" onClick={onConfirm} disabled={confirmation.submitting}>
+            {confirmation.submitting ? 'Aguarde…' : confirmation.textoConfirmacao}
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 // Componente principal do Se Planeja
 function App() {
 
   // Controla a tela que está sendo exibida.
   const [telaAtual, setTelaAtual] = useState('inicio')
+  const [feedback, setFeedback] = useState(null)
+  const [confirmation, setConfirmation] = useState(null)
+  const confirmationResolver = useRef(null)
+  const confirmationTrigger = useRef(null)
+  const [errosCadastro, setErrosCadastro] = useState({})
+  const [errosLogin, setErrosLogin] = useState({})
+  const [errosAtividade, setErrosAtividade] = useState({})
+
+  const mostrarFeedback = (mensagem, tipo = 'erro') => {
+    setFeedback({ mensagem, tipo })
+  }
+  const dispensarFeedback = () => setFeedback(null)
+  const solicitarConfirmacao = opcoes => new Promise(resolve => {
+    confirmationTrigger.current = document.activeElement
+    confirmationResolver.current = resolve
+    setConfirmation({ ...opcoes, submitting: false })
+  })
+  const responderConfirmacao = async confirmado => {
+    if (confirmado && confirmation?.aoConfirmar) {
+      setConfirmation(atual => ({ ...atual, submitting: true }))
+      try {
+        await confirmation.aoConfirmar()
+      } finally {
+        setConfirmation(null)
+        confirmationResolver.current?.(true)
+        confirmationResolver.current = null
+        requestAnimationFrame(() => confirmationTrigger.current?.focus?.())
+      }
+      return
+    }
+    setConfirmation(null)
+    confirmationResolver.current?.(confirmado)
+    confirmationResolver.current = null
+    requestAnimationFrame(() => confirmationTrigger.current?.focus?.())
+  }
 
   // Dados preenchidos no formulário de cadastro.
   const [nome, setNome] = useState('')
@@ -31,24 +132,125 @@ function App() {
   // Armazena as matérias cadastradas pela usuária.
   const [materias, setMaterias] = useState([])
 
+  // Armazena o nome digitado no formulário de matérias.
+  const [nomeMateria, setNomeMateria] = useState('')
+  const [objetivoMateria, setObjetivoMateria] = useState('')
+  const [nivelMateria, setNivelMateria] = useState('iniciante')
+  const [tipoTrilhaMateria, setTipoTrilhaMateria] = useState('sugerida')
+
+  // Identifica a matéria que está sendo editada.
+  const [materiaEmEdicao, setMateriaEmEdicao] = useState(null)
+
+  // Controla a exibição do formulário de matérias.
+  const [mostrarFormularioMateria, setMostrarFormularioMateria] = useState(false)
+
+  // Controla a página selecionada no menu lateral.
+  const [paginaAtiva, setPaginaAtiva] = useState('painel')
+
   // Armazena as atividades cadastradas pela usuária.
   const [atividades, setAtividades] = useState([])
 
+  // Controla o título da atividade.
+  const [tituloAtividade, setTituloAtividade] = useState('')
+
+  // Controla a matéria vinculada à atividade.
+  const [materiaAtividade, setMateriaAtividade] = useState('')
+
+  // Controla o conteúdo que será estudado.
+  const [conteudoAtividade, setConteudoAtividade] = useState('')
+  const [carregandoSugestaoConteudo, setCarregandoSugestaoConteudo] = useState(false)
+  const [erroSugestaoConteudo, setErroSugestaoConteudo] = useState('')
+
+  // Controla o prazo da atividade.
+  const [prazoAtividade, setPrazoAtividade] = useState('')
+
+  // Controla a dificuldade da atividade.
+  const [dificuldadeAtividade, setDificuldadeAtividade] = useState('media')
+
+  // Controla o tempo estimado em minutos.
+  const [tempoAtividade, setTempoAtividade] = useState('')
+
+  // Controla o status da atividade.
+  const [statusAtividade, setStatusAtividade] = useState('pendente')
+
+  // Identifica se estamos cadastrando ou editando uma atividade.
+  const [atividadeEmEdicao, setAtividadeEmEdicao] = useState(null)
+
+  // Controla a exibição do formulário.
+  const [mostrarFormularioAtividade, setMostrarFormularioAtividade] = useState(false)
+
+  const [materiaPlanejamentoIA, setMateriaPlanejamentoIA] = useState('')
+  const [nivelPlanejamentoIA, setNivelPlanejamentoIA] = useState('iniciante')
+  const [objetivoAprendizadoIA, setObjetivoAprendizadoIA] = useState('')
+  const [sugestoesPlanejamentoIA, setSugestoesPlanejamentoIA] = useState([])
+  const [carregandoPlanejamentoIA, setCarregandoPlanejamentoIA] = useState(false)
+  const [carregandoCadastroLoteIA, setCarregandoCadastroLoteIA] = useState(false)
+  const [erroPlanejamentoIA, setErroPlanejamentoIA] = useState('')
+  const [mensagemPlanejamentoIA, setMensagemPlanejamentoIA] = useState('')
+  const planejamentoAtivoRef = useRef(false)
+  const navegarPagina = proximaPagina => {
+    const planejamentoAtivo = telaAtual === 'dashboard' && proximaPagina === 'atividades'
+    planejamentoAtivoRef.current = planejamentoAtivo
+    if (!planejamentoAtivo) {
+      setSugestoesPlanejamentoIA([])
+    }
+    setPaginaAtiva(proximaPagina)
+  }
+
   // Armazena a disponibilidade semanal da usuária.
   const [disponibilidade, setDisponibilidade] = useState([])
+  const [disponibilidadeCarregada, setDisponibilidadeCarregada] = useState(false)
+  const [salvandoDisponibilidade, setSalvandoDisponibilidade] = useState(false)
+  const disponibilidadeSavePromiseRef = useRef(null)
+
+  // Controla as horas informadas para cada dia da semana.
+  const [horasPorDia, setHorasPorDia] = useState({
+    segunda: '0',
+    terca: '0',
+    quarta: '0',
+    quinta: '0',
+    sexta: '0',
+    sabado: '0',
+    domingo: '0'
+  })
+
+  // Calcula o total de horas disponíveis na semana,
+  // considerando os valores que estão atualmente na tela.
+  const totalHorasSemana = Object.values(horasPorDia).reduce(
+    (total, horas) => total + (Number(horas) || 0),
+    0
+  )
+
+  // Converte horas decimais em horas e minutos.
+  function formatarHorasMinutos(horas) {
+    const totalMinutos = Math.round(Number(horas) * 60)
+    const h = Math.floor(totalMinutos / 60)
+    const min = totalMinutos % 60
+
+    if (h === 0) return `${min} min`
+    if (min === 0) return `${h} h`
+
+    return `${h} h ${min} min`
+  }
 
   // Armazena os estudos agendados no cronograma.
   const [cronograma, setCronograma] = useState([])
+  const [sobrecargaCronograma, setSobrecargaCronograma] = useState(null)
+
+  const [atividadeSelecionadaExercicios, setAtividadeSelecionadaExercicios] = useState('')
+  const [tentativaExercicios, setTentativaExercicios] = useState(null)
+  const [carregandoExercicios, setCarregandoExercicios] = useState(false)
+  const [erroExercicios, setErroExercicios] = useState('')
 
   // Realiza as validações iniciais do cadastro.
   const cadastrarUsuario = async () => {
     if (!nome || !email || !senha || !confirmarSenha) {
-      alert('Preencha todos os campos.')
+      setErrosCadastro({ nome: 'Preencha este campo.', email: 'Preencha este campo.', senha: 'Preencha este campo.', confirmarSenha: 'Preencha este campo.' })
       return
     }
 
     if (senha !== confirmarSenha) {
-      alert('As senhas não são iguais.')
+      setErrosCadastro({ confirmarSenha: 'As senhas não são iguais.' })
       return
     }
 
@@ -75,7 +277,7 @@ function App() {
 
       // Verifica se o cadastro foi realizado.
       if (!resposta.ok) {
-        alert(dados.mensagem || 'Não foi possível realizar o cadastro.')
+        mostrarFeedback(dados.mensagem || 'Não foi possível realizar o cadastro.', 'erro')
         return
       }
 
@@ -89,7 +291,7 @@ function App() {
 
     } catch (erro) {
       console.error('Erro ao cadastrar:', erro)
-      alert('Não foi possível conectar ao servidor.')
+      mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
     }
   }
 
@@ -100,7 +302,7 @@ function App() {
 
     // Verifica se os campos foram preenchidos.
     if (!emailLogin || !senhaLogin) {
-      alert('Informe seu e-mail e sua senha.')
+      setErrosLogin({ emailLogin: !emailLogin ? 'Informe seu e-mail.' : '', senhaLogin: !senhaLogin ? 'Informe sua senha.' : '' })
       return
     }
 
@@ -122,7 +324,7 @@ function App() {
 
       // Verifica se o login foi realizado com sucesso.
       if (!resposta.ok) {
-        alert(dados.mensagem)
+        mostrarFeedback(dados.mensagem || 'Não foi possível entrar.', 'erro')
         return
       }
 
@@ -152,7 +354,7 @@ function App() {
 
     } catch (erro) {
       // Informa quando não for possível conectar ao backend.
-      alert('Não foi possível conectar ao servidor.')
+      mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
       console.error('Erro ao realizar login:', erro)
     }
   }
@@ -214,6 +416,9 @@ function App() {
 
   // Encerra a sessão da usuária.
   const fazerLogout = () => {
+    planejamentoAtivoRef.current = false
+    setSugestoesPlanejamentoIA([])
+
     // Remove o token de autenticação.
     localStorage.removeItem('token')
 
@@ -254,35 +459,853 @@ function App() {
     }
   }
 
+  const cadastrarMateria = async (materia, token) => {
+    try {
+      const resposta = await fetch('http://localhost:3001/materias', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(materia)
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        mostrarFeedback(dados.mensagem || 'Erro ao cadastrar matéria.', 'erro')
+        return false
+      }
+
+      await buscarMaterias(token)
+
+      mostrarFeedback('Matéria cadastrada com sucesso!', 'sucesso')
+      return true
+
+    } catch (erro) {
+      console.error('Erro ao cadastrar matéria:', erro)
+      mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
+      return false
+    }
+  }
+
+  // Atualiza uma matéria existente.
+  const editarMateria = async (id, materia, token) => {
+    try {
+      const resposta = await fetch(`http://localhost:3001/materias/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(materia)
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        mostrarFeedback(dados.mensagem || 'Erro ao atualizar matéria.', 'erro')
+        return false
+      }
+
+      await buscarMaterias(token)
+
+      mostrarFeedback('Matéria atualizada com sucesso!', 'sucesso')
+      return true
+
+    } catch (erro) {
+      console.error('Erro ao editar matéria:', erro)
+      mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
+      return false
+    }
+  }
+
+  // Exclui uma matéria existente.
+  const excluirMateria = async (id, token) => {
+    // Confirma se a usuária realmente deseja excluir.
+    const confirmar = await solicitarConfirmacao({ titulo: 'Excluir matéria?', descricao: 'Esta ação removerá a matéria da sua lista. Deseja continuar?', textoConfirmacao: 'Excluir matéria' })
+    if (!confirmar) return
+
+    try {
+      const resposta = await fetch(`http://localhost:3001/materias/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        mostrarFeedback(dados.mensagem || 'Erro ao excluir matéria.', 'erro')
+        return
+      }
+
+      // Atualiza a lista após a exclusão.
+      await buscarMaterias(token)
+
+      mostrarFeedback('Matéria excluída com sucesso!', 'sucesso')
+
+    } catch (erro) {
+      console.error('Erro ao excluir matéria:', erro)
+      mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
+    }
+  }
+
   // Busca as atividades cadastradas pela usuária.
   const buscarAtividades = async (token) => {
     try {
-      // Solicita as atividades ao backend.
       const resposta = await fetch('http://localhost:3001/atividades', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
       })
 
-      // Converte a resposta para JSON.
       const dados = await resposta.json()
 
-      // Verifica se a consulta foi realizada com sucesso.
       if (!resposta.ok) {
         console.error('Erro ao buscar atividades:', dados.mensagem)
-        return
+        return false
       }
 
-      // Atualiza a lista de atividades no React.
-      setAtividades(dados.atividades)
+      if (!Array.isArray(dados.atividades)) {
+        console.error('O servidor retornou uma lista de atividades inválida.')
+        return false
+      }
 
+      setAtividades(dados.atividades)
+      return true
     } catch (erro) {
       console.error('Erro ao conectar com o servidor:', erro)
+      return false
     }
   }
 
+  const gerarExercicios = async () => {
+    const atividadeId = Number(atividadeSelecionadaExercicios)
+    const token = localStorage.getItem('token')
+
+    if (!Number.isInteger(atividadeId) || atividadeId <= 0) {
+      setErroExercicios('Selecione uma atividade para gerar os exercícios.')
+      return
+    }
+
+    if (!token) {
+      setErroExercicios('Sua sessão expirou. Faça login novamente.')
+      return
+    }
+
+    setCarregandoExercicios(true)
+    setErroExercicios('')
+    setTentativaExercicios(null)
+
+    try {
+      const resposta = await fetch(
+        `http://localhost:3001/atividades/${atividadeId}/exercicios/gerar`,
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        }
+      )
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        setErroExercicios(dados.mensagem || 'Não foi possível gerar os exercícios.')
+        return
+      }
+
+      const opcoes = ['A', 'B', 'C', 'D']
+      const questoesValidas = Array.isArray(dados.questoes) &&
+        dados.questoes.length === 5 &&
+        dados.questoes.every(questao =>
+          questao &&
+          questao.id != null &&
+          typeof questao.enunciado === 'string' &&
+          questao.alternativas &&
+          opcoes.every(opcao => typeof questao.alternativas[opcao] === 'string')
+        )
+      const tentativaId = Number(dados.tentativa_id)
+
+      if (!Number.isInteger(tentativaId) || tentativaId <= 0 || !questoesValidas) {
+        setErroExercicios('O servidor retornou exercícios em um formato inválido.')
+        return
+      }
+
+      setTentativaExercicios({
+        tentativa_id: tentativaId,
+        questoes: dados.questoes
+      })
+    } catch (erro) {
+      console.error('Erro ao gerar exercícios:', erro)
+      setErroExercicios('Não foi possível conectar ao servidor.')
+    } finally {
+      setCarregandoExercicios(false)
+    }
+  }
+
+  // Cadastra uma nova atividade no backend.
+  const cadastrarAtividade = async (atividade, token) => {
+    try {
+      const resposta = await fetch('http://localhost:3001/atividades', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(atividade)
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        mostrarFeedback(dados.mensagem || 'Erro ao cadastrar atividade.', 'erro')
+        return false
+      }
+
+      await buscarAtividades(token)
+
+      mostrarFeedback('Atividade cadastrada com sucesso!', 'sucesso')
+      return true
+    } catch (erro) {
+      console.error('Erro ao cadastrar atividade:', erro)
+      mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
+      return false
+    }
+  }
+
+  // Atualiza uma atividade existente no backend.
+  const editarAtividade = async (id, atividade, token, mostrarAlertaSucesso = true) => {
+    try {
+      const resposta = await fetch(`http://localhost:3001/atividades/${id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(atividade)
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        mostrarFeedback(dados.mensagem || 'Erro ao atualizar atividade.', 'erro')
+        return false
+      }
+
+      await buscarAtividades(token)
+      const cronogramaAtualizado = await buscarCronograma(token)
+
+      if (!cronogramaAtualizado) {
+        mostrarFeedback('A atividade foi atualizada, mas o cronograma não pôde ser atualizado. Recarregue a página para conferir os dados recentes.', 'aviso')
+      } else if (mostrarAlertaSucesso) {
+        mostrarFeedback('Atividade atualizada com sucesso!', 'sucesso')
+      }
+      return true
+    } catch (erro) {
+      console.error('Erro ao editar atividade:', erro)
+      mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
+      return false
+    }
+  }
+
+  const alterarStatusOcorrencia = async (cronogramaId, novoStatus, mostrarSucesso = false) => {
+    const token = localStorage.getItem('token')
+
+    if (!token) {
+      mostrarFeedback('Faça login para alterar o status do estudo.', 'aviso')
+      return false
+    }
+
+    try {
+      const resposta = await fetch(`http://localhost:3001/cronograma/${cronogramaId}/concluir`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: novoStatus })
+      })
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        mostrarFeedback(dados.mensagem || 'Não foi possível atualizar o status do estudo.', 'erro')
+        return false
+      }
+
+      if (dados.atividade) {
+        setAtividades(atuais => atuais.map(atividade => (
+          Number(atividade.id) === Number(dados.atividade.id) ? dados.atividade : atividade
+        )))
+      }
+
+      if (!await buscarCronograma(token)) {
+        mostrarFeedback('O status foi salvo, mas o cronograma não pôde ser atualizado. Recarregue a página para conferir os dados recentes.', 'aviso')
+        return false
+      }
+
+      if (mostrarSucesso) {
+        mostrarFeedback(novoStatus === 'concluida' ? 'Estudo marcado como concluído!' : 'Estudo marcado como pendente.', 'sucesso')
+      }
+      return true
+    } catch (erro) {
+      console.error('Erro ao atualizar status do estudo:', erro)
+      mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
+      return false
+    }
+  }
+
+  // Exclui uma atividade do backend.
+  const arquivarAtividade = async (id, token) => {
+    const confirmar = await solicitarConfirmacao({ titulo: 'Arquivar atividade?', descricao: 'Ela sairá da lista ativa, mas o histórico do cronograma e dos exercícios será preservado.', textoConfirmacao: 'Arquivar atividade' })
+    if (!confirmar) return false
+
+    try {
+      const resposta = await fetch(`http://localhost:3001/atividades/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        mostrarFeedback(dados.mensagem || 'Erro ao arquivar atividade.', 'erro')
+        return false
+      }
+
+      setAtividades(atividadesAtuais => atividadesAtuais.filter(
+        atividade => Number(atividade.id) !== Number(id)
+      ))
+      const atividadesAtualizadas = await buscarAtividades(token)
+      const cronogramaAtualizado = await buscarCronograma(token)
+
+      const problemasAtualizacao = []
+      if (!atividadesAtualizadas) {
+        problemasAtualizacao.push('a lista de atividades não pôde ser atualizada')
+      }
+      if (!cronogramaAtualizado) {
+        problemasAtualizacao.push('o cronograma não pôde ser atualizado')
+      }
+
+      const mensagem = dados.mensagem || 'Atividade arquivada com sucesso. O histórico foi preservado.'
+      mostrarFeedback(problemasAtualizacao.length > 0
+        ? `${mensagem} Porém, ${problemasAtualizacao.join(' e ')}. Recarregue a página para conferir os dados recentes.`
+        : mensagem, problemasAtualizacao.length > 0 ? 'aviso' : 'sucesso')
+      return true
+    } catch (erro) {
+      console.error('Erro ao arquivar atividade:', erro)
+      mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
+      return false
+    }
+  }
+
+  // Abre o formulário preenchido com os dados da atividade selecionada.
+  const abrirEdicaoAtividade = (atividade) => {
+    setAtividadeEmEdicao(atividade)
+    setTituloAtividade(atividade.titulo || '')
+    setMateriaAtividade(String(atividade.materia_id ?? ''))
+    setConteudoAtividade(atividade.conteudo || '')
+    setPrazoAtividade(atividade.prazo ? String(atividade.prazo).slice(0, 10) : '')
+    setDificuldadeAtividade(atividade.dificuldade || 'media')
+    setTempoAtividade(String(atividade.tempo_estimado ?? ''))
+    setStatusAtividade(atividade.status || 'pendente')
+    setMostrarFormularioAtividade(true)
+  }
+
+  const fecharFormularioAtividade = () => {
+    setTituloAtividade('')
+    setMateriaAtividade('')
+    setConteudoAtividade('')
+    setErroSugestaoConteudo('')
+    setPrazoAtividade('')
+    setDificuldadeAtividade('media')
+    setTempoAtividade('')
+    setStatusAtividade('pendente')
+    setAtividadeEmEdicao(null)
+    setMostrarFormularioAtividade(false)
+  }
+
+  const sugerirConteudoAtividade = async () => {
+    setErroSugestaoConteudo('')
+
+    const materiaId = Number(materiaAtividade)
+    const tempoEstimado = Number(tempoAtividade)
+
+    if (!tituloAtividade.trim() || !materiaAtividade || !tempoAtividade) {
+      setErroSugestaoConteudo('Preencha o título, a matéria e o tempo estimado antes de pedir uma sugestão.')
+      return
+    }
+
+    if (!Number.isInteger(materiaId) || materiaId <= 0) {
+      setErroSugestaoConteudo('Selecione uma matéria válida.')
+      return
+    }
+
+    if (!['baixa', 'media', 'alta'].includes(dificuldadeAtividade)) {
+      setErroSugestaoConteudo('Selecione uma dificuldade válida.')
+      return
+    }
+
+    if (!Number.isInteger(tempoEstimado) || tempoEstimado <= 0) {
+      setErroSugestaoConteudo('O tempo estimado deve ser um número inteiro maior que zero.')
+      return
+    }
+
+    const token = localStorage.getItem('token')
+
+    if (!token) {
+      setErroSugestaoConteudo('Sua sessão expirou. Faça login novamente.')
+      return
+    }
+
+    if (conteudoAtividade.trim()) {
+      const confirmar = await solicitarConfirmacao({ titulo: 'Substituir conteúdo?', descricao: 'O conteúdo atual será substituído pela sugestão de IA. Deseja continuar?', textoConfirmacao: 'Substituir conteúdo' })
+      if (!confirmar) return
+    }
+
+    setCarregandoSugestaoConteudo(true)
+
+    try {
+      const resposta = await fetch('http://localhost:3001/atividades/conteudo/sugerir', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          titulo: tituloAtividade.trim(),
+          materia_id: materiaId,
+          dificuldade: dificuldadeAtividade,
+          tempo_estimado: tempoEstimado
+        })
+      })
+
+      let dados
+
+      try {
+        dados = await resposta.json()
+      } catch {
+        setErroSugestaoConteudo('Não foi possível gerar a sugestão agora. Tente novamente.')
+        return
+      }
+
+      if (!resposta.ok) {
+        setErroSugestaoConteudo(
+          dados.mensagem || 'Não foi possível gerar a sugestão agora. Tente novamente.'
+        )
+        return
+      }
+
+      if (typeof dados.conteudo_sugerido !== 'string' || !dados.conteudo_sugerido.trim()) {
+        setErroSugestaoConteudo('O servidor não retornou uma sugestão válida.')
+        return
+      }
+
+      setConteudoAtividade(dados.conteudo_sugerido)
+    } catch (erro) {
+      console.error('Erro ao sugerir conteúdo de estudo:', erro)
+      setErroSugestaoConteudo('Não foi possível gerar a sugestão agora. Tente novamente.')
+    } finally {
+      setCarregandoSugestaoConteudo(false)
+    }
+  }
+
+  const atualizarSugestaoPlanejamentoIA = (id, campo, valor) => {
+    setSugestoesPlanejamentoIA(sugestoes =>
+      sugestoes.map(sugestao =>
+        sugestao.id === id
+          ? { ...sugestao, [campo]: valor }
+          : sugestao
+      )
+    )
+  }
+
+  const normalizarTituloSugestaoIA = titulo =>
+    titulo
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^\w\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+  const gerarSugestoesPlanejamentoIA = async () => {
+    setErroPlanejamentoIA('')
+    setMensagemPlanejamentoIA('')
+
+    const materiaId = Number(materiaPlanejamentoIA)
+    if (!Number.isInteger(materiaId) || materiaId <= 0) {
+      setErroPlanejamentoIA('Selecione uma matéria antes de gerar sugestões.')
+      return
+    }
+
+    if (!['iniciante', 'intermediario', 'avancado'].includes(nivelPlanejamentoIA)) {
+      setErroPlanejamentoIA('Selecione um nível de conhecimento válido.')
+      return
+    }
+
+    const token = localStorage.getItem('token')
+    if (!token) {
+      setErroPlanejamentoIA('Sua sessão expirou. Faça login novamente.')
+      return
+    }
+
+    setCarregandoPlanejamentoIA(true)
+
+    try {
+      const resposta = await fetch(
+        'http://localhost:3001/atividades/planejamento/sugerir',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            materia_id: materiaId,
+            nivel_conhecimento: nivelPlanejamentoIA,
+            objetivo_aprendizado: objetivoAprendizadoIA.trim(),
+            titulos_existentes: sugestoesPlanejamentoIA
+              .map(sugestao => sugestao.titulo.trim())
+              .filter(Boolean)
+          })
+        }
+      )
+      if (!planejamentoAtivoRef.current) return
+
+      let dados
+      try {
+        dados = await resposta.json()
+      } catch {
+        if (planejamentoAtivoRef.current) {
+          setErroPlanejamentoIA(
+            'O servidor retornou uma resposta inválida. Tente novamente.'
+          )
+        }
+        return
+      }
+      if (!planejamentoAtivoRef.current) return
+
+      if (!resposta.ok) {
+        if (dados?.codigo === 'GROQ_TEMPORARIAMENTE_INDISPONIVEL') {
+          setErroPlanejamentoIA(
+            'A geração de sugestões está temporariamente indisponível. Aguarde alguns instantes e tente novamente. Suas matérias e atividades continuam disponíveis.'
+          )
+          return
+        }
+
+        const mensagemServidor = dados && typeof dados === 'object' &&
+          typeof dados.mensagem === 'string'
+          ? dados.mensagem
+          : ''
+        setErroPlanejamentoIA(
+          mensagemServidor || 'Não foi possível gerar as sugestões agora. Tente novamente.'
+        )
+        return
+      }
+
+      const camposValidos = [
+        'titulo',
+        'conteudo',
+        'dificuldade',
+        'tempo_estimado'
+      ]
+      const dificuldadesValidas = ['baixa', 'media', 'alta']
+      const sugestoesValidas = dados &&
+        typeof dados === 'object' &&
+        !Array.isArray(dados) &&
+        Object.keys(dados).length === 1 &&
+        Object.prototype.hasOwnProperty.call(dados, 'sugestoes') &&
+        Array.isArray(dados.sugestoes) &&
+        dados.sugestoes.length === 4 &&
+        dados.sugestoes.every(sugestao =>
+          sugestao &&
+          typeof sugestao === 'object' &&
+          !Array.isArray(sugestao) &&
+          Object.keys(sugestao).length === camposValidos.length &&
+          camposValidos.every(campo =>
+            Object.prototype.hasOwnProperty.call(sugestao, campo)
+          ) &&
+          typeof sugestao.titulo === 'string' &&
+          Boolean(sugestao.titulo.trim()) &&
+          /[\p{L}\p{N}]/u.test(sugestao.titulo) &&
+          sugestao.titulo.trim().length <= 120 &&
+          typeof sugestao.conteudo === 'string' &&
+          Boolean(sugestao.conteudo.trim()) &&
+          sugestao.conteudo.trim().length <= 10000 &&
+          dificuldadesValidas.includes(sugestao.dificuldade) &&
+          Number.isInteger(sugestao.tempo_estimado) &&
+          sugestao.tempo_estimado >= 1 &&
+          sugestao.tempo_estimado <= 1440
+        )
+
+      if (!sugestoesValidas) {
+        setErroPlanejamentoIA(
+          'O servidor retornou sugestões em formato inválido. As sugestões atuais foram preservadas.'
+        )
+        return
+      }
+
+      const novasSugestoes = dados.sugestoes.map(sugestao => ({
+        ...sugestao,
+        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        materia_id: materiaId,
+        chave_idempotencia: crypto.randomUUID(),
+        prazo: '',
+        selecionada: false
+      }))
+
+      setSugestoesPlanejamentoIA(sugestoesAtuais => {
+        const titulosConhecidos = new Set(
+          sugestoesAtuais.map(sugestao =>
+            normalizarTituloSugestaoIA(sugestao.titulo)
+          )
+        )
+        const sugestoesSemDuplicatas = novasSugestoes.filter(sugestao => {
+          const tituloNormalizado = normalizarTituloSugestaoIA(sugestao.titulo)
+          if (titulosConhecidos.has(tituloNormalizado)) return false
+
+          titulosConhecidos.add(tituloNormalizado)
+          return true
+        })
+
+        return [...sugestoesAtuais, ...sugestoesSemDuplicatas]
+      })
+      setMensagemPlanejamentoIA(
+        'Rodada recebida. Títulos repetidos são ignorados e suas sugestões anteriores foram preservadas.'
+      )
+    } catch (erro) {
+      console.error('Erro ao gerar sugestões de planejamento:', erro)
+      if (planejamentoAtivoRef.current) {
+        setErroPlanejamentoIA(
+          'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.'
+        )
+      }
+    } finally {
+      setCarregandoPlanejamentoIA(false)
+    }
+  }
+
+  // Valida e salva a atividade preenchida no formulário.
+  const adicionarSugestoesSelecionadasIA = async () => {
+    const sugestoesSelecionadas = sugestoesPlanejamentoIA.filter(
+      sugestao => sugestao.selecionada
+    )
+
+    setErroPlanejamentoIA('')
+    setMensagemPlanejamentoIA('')
+
+    if (sugestoesSelecionadas.length === 0) {
+      setErroPlanejamentoIA('Selecione ao menos uma sugestão para adicionar.')
+      return
+    }
+
+    const token = localStorage.getItem('token')
+    if (!token) {
+      setErroPlanejamentoIA('Sua sessão expirou. Faça login novamente.')
+      return
+    }
+
+    setCarregandoCadastroLoteIA(true)
+    const chavesCadastradas = new Set()
+    const falhas = []
+    let erroGeral = ''
+    let erroAtualizacaoLista = ''
+
+    try {
+      // A rota aceita até quatro atividades por requisição.
+      for (let inicio = 0; inicio < sugestoesSelecionadas.length; inicio += 4) {
+        const lote = sugestoesSelecionadas.slice(inicio, inicio + 4)
+        const atividadesParaEnviar = lote.map(sugestao => ({
+          chave_idempotencia: sugestao.chave_idempotencia,
+          titulo: sugestao.titulo,
+          materia_id: sugestao.materia_id,
+          conteudo: sugestao.conteudo,
+          prazo: sugestao.prazo || null,
+          dificuldade: sugestao.dificuldade,
+          tempo_estimado: Number(sugestao.tempo_estimado)
+        }))
+
+        let resposta
+        let dados
+        try {
+          resposta = await fetch('http://localhost:3001/atividades/lote', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ atividades: atividadesParaEnviar })
+          })
+          dados = await resposta.json()
+        } catch (erro) {
+          console.error('Erro ao cadastrar atividades selecionadas:', erro)
+          erroGeral = 'Não foi possível conectar ao servidor. As sugestões não confirmadas foram mantidas para nova tentativa.'
+          break
+        }
+
+        if (!resposta.ok && resposta.status !== 207) {
+          erroGeral = dados && typeof dados.mensagem === 'string'
+            ? dados.mensagem
+            : 'Não foi possível cadastrar as sugestões selecionadas.'
+          break
+        }
+
+        if (!dados || !Array.isArray(dados.resultados)) {
+          erroGeral = 'O servidor retornou um resultado inválido. As sugestões deste lote foram mantidas.'
+          break
+        }
+
+        const chavesDoLote = new Set(lote.map(sugestao => sugestao.chave_idempotencia))
+        const resultadosValidos = dados.resultados.filter(resultado =>
+          resultado && chavesDoLote.has(resultado.chave_idempotencia)
+        )
+
+        for (const resultado of resultadosValidos) {
+          if (resultado.status === 'criada') {
+            chavesCadastradas.add(resultado.chave_idempotencia)
+          } else if (resultado.status === 'ja_existente' && resultado.arquivada === true) {
+            const sugestaoArquivada = lote.find(
+              sugestao => sugestao.chave_idempotencia === resultado.chave_idempotencia
+            )
+            falhas.push(
+              `${sugestaoArquivada?.titulo || 'Uma sugestão'}: ${resultado.mensagem || 'a atividade já existe, mas está arquivada.'}`
+            )
+          } else if (resultado.status === 'ja_existente') {
+            chavesCadastradas.add(resultado.chave_idempotencia)
+          } else {
+            const sugestaoComFalha = lote.find(
+              sugestao => sugestao.chave_idempotencia === resultado.chave_idempotencia
+            )
+            falhas.push(sugestaoComFalha?.titulo || 'Uma sugestão')
+          }
+        }
+
+        const chavesRespondidas = new Set(
+          resultadosValidos.map(resultado => resultado.chave_idempotencia)
+        )
+        lote
+          .filter(sugestao => !chavesRespondidas.has(sugestao.chave_idempotencia))
+          .forEach(sugestao => falhas.push(sugestao.titulo))
+      }
+
+      if (chavesCadastradas.size > 0) {
+        setSugestoesPlanejamentoIA(sugestoesAtuais =>
+          sugestoesAtuais.filter(
+            sugestao => !chavesCadastradas.has(sugestao.chave_idempotencia)
+          )
+        )
+
+        let respostaAtividades
+        try {
+          respostaAtividades = await fetch('http://localhost:3001/atividades', {
+            headers: {
+              'Authorization': `Bearer ${token}`
+            }
+          })
+        } catch (erro) {
+          console.error('Erro de conexão ao atualizar atividades:', erro)
+          erroAtualizacaoLista = 'não foi possível conectar ao servidor para atualizar a lista'
+        }
+
+        if (respostaAtividades) {
+          let dadosAtividades
+          try {
+            dadosAtividades = await respostaAtividades.json()
+          } catch (erro) {
+            console.error('Resposta JSON inválida ao atualizar atividades:', erro)
+            erroAtualizacaoLista = 'o servidor retornou uma resposta JSON inválida ao atualizar a lista'
+          }
+
+          if (!erroAtualizacaoLista) {
+            if (!respostaAtividades.ok) {
+              erroAtualizacaoLista = dadosAtividades && typeof dadosAtividades.mensagem === 'string'
+                ? dadosAtividades.mensagem
+                : `a atualização da lista falhou (HTTP ${respostaAtividades.status})`
+            } else if (!dadosAtividades || !Array.isArray(dadosAtividades.atividades)) {
+              erroAtualizacaoLista = 'o servidor retornou uma lista de atividades inválida'
+            } else {
+              setAtividades(dadosAtividades.atividades)
+            }
+          }
+        }
+      }
+
+      const avisoAtualizacaoLista = erroAtualizacaoLista
+        ? ` As atividades foram cadastradas, mas a lista não pôde ser atualizada: ${erroAtualizacaoLista}.`
+        : ''
+
+      if (erroGeral) {
+        const resumoParcial = chavesCadastradas.size > 0
+          ? `${chavesCadastradas.size} atividade(s) cadastrada(s). `
+          : ''
+        setErroPlanejamentoIA(`${resumoParcial}${erroGeral}${avisoAtualizacaoLista}`)
+      } else if (falhas.length > 0) {
+        const titulos = [...new Set(falhas)]
+        setErroPlanejamentoIA(
+          `${chavesCadastradas.size} atividade(s) cadastrada(s). Falha ao cadastrar: ${titulos.join(', ')}. As sugestões com falha foram mantidas para nova tentativa.${avisoAtualizacaoLista}`
+        )
+      } else if (erroAtualizacaoLista) {
+        setErroPlanejamentoIA(
+          `${chavesCadastradas.size} atividade(s) foram cadastradas, mas a lista não pôde ser atualizada: ${erroAtualizacaoLista}.`
+        )
+      } else {
+        setMensagemPlanejamentoIA(
+          `${chavesCadastradas.size} atividade(s) cadastrada(s) com sucesso.`
+        )
+      }
+    } finally {
+      setCarregandoCadastroLoteIA(false)
+    }
+  }
+
+  const salvarAtividade = async () => {
+    if (!tituloAtividade.trim() || !materiaAtividade || !tempoAtividade) {
+      setErrosAtividade({ titulo: !tituloAtividade.trim() ? 'Informe o título.' : '', materia: !materiaAtividade ? 'Selecione uma matéria.' : '', tempo: !tempoAtividade ? 'Informe o tempo estimado.' : '' })
+      return false
+    }
+
+    const tempoEstimado = Number(tempoAtividade)
+
+    if (!Number.isInteger(tempoEstimado) || tempoEstimado <= 0) {
+      setErrosAtividade({ tempo: 'Informe um número inteiro maior que zero.' })
+      return false
+    }
+
+    const token = localStorage.getItem('token')
+
+    if (!token) {
+      mostrarFeedback('Faça login para cadastrar uma atividade.', 'aviso')
+      return false
+    }
+
+    const atividade = {
+      titulo: tituloAtividade.trim(),
+      materia_id: Number(materiaAtividade),
+      conteudo: conteudoAtividade,
+      prazo: prazoAtividade || null,
+      dificuldade: dificuldadeAtividade,
+      tempo_estimado: Number(tempoAtividade),
+      status: atividadeEmEdicao ? statusAtividade : 'pendente'
+    }
+
+    const sucesso = atividadeEmEdicao
+      ? await editarAtividade(atividadeEmEdicao.id, atividade, token)
+      : await cadastrarAtividade(atividade, token)
+
+    if (sucesso) {
+      fecharFormularioAtividade()
+    }
+
+    return sucesso
+  }
+
   // Busca a disponibilidade semanal da usuária.
-  const buscarDisponibilidade = async (token) => {
+  const buscarDisponibilidade = async (token, atualizarCampos = true, informarFalha = true) => {
     try {
       // Solicita a disponibilidade ao backend.
       const resposta = await fetch('http://localhost:3001/disponibilidade', {
@@ -297,14 +1320,170 @@ function App() {
       // Verifica se a consulta foi realizada com sucesso.
       if (!resposta.ok) {
         console.error('Erro ao buscar disponibilidade:', dados.mensagem)
-        return
+        setDisponibilidadeCarregada(false)
+        if (informarFalha) {
+          mostrarFeedback(dados.mensagem || 'Não foi possível carregar a disponibilidade salva.', 'erro')
+        }
+        return null
       }
 
-      // Atualiza a disponibilidade no React.
+      if (!Array.isArray(dados.disponibilidade)) {
+        setDisponibilidadeCarregada(false)
+        if (informarFalha) {
+          mostrarFeedback('O servidor retornou uma disponibilidade inválida.', 'erro')
+        }
+        return null
+      }
+
       setDisponibilidade(dados.disponibilidade)
+      setDisponibilidadeCarregada(true)
+      if (atualizarCampos) {
+        setHorasPorDia({
+          segunda: String(dados.disponibilidade.find(dia => dia.dia_semana === 'segunda')?.horas_disponiveis ?? 0),
+          terca: String(dados.disponibilidade.find(dia => dia.dia_semana === 'terca')?.horas_disponiveis ?? 0),
+          quarta: String(dados.disponibilidade.find(dia => dia.dia_semana === 'quarta')?.horas_disponiveis ?? 0),
+          quinta: String(dados.disponibilidade.find(dia => dia.dia_semana === 'quinta')?.horas_disponiveis ?? 0),
+          sexta: String(dados.disponibilidade.find(dia => dia.dia_semana === 'sexta')?.horas_disponiveis ?? 0),
+          sabado: String(dados.disponibilidade.find(dia => dia.dia_semana === 'sabado')?.horas_disponiveis ?? 0),
+          domingo: String(dados.disponibilidade.find(dia => dia.dia_semana === 'domingo')?.horas_disponiveis ?? 0)
+        })
+      }
+      return dados.disponibilidade
 
     } catch (erro) {
       console.error('Erro ao conectar com o servidor:', erro)
+      setDisponibilidadeCarregada(false)
+      if (informarFalha) {
+        mostrarFeedback('Não foi possível carregar a disponibilidade. Verifique a conexão e tente novamente.', 'erro')
+      }
+      return null
+    }
+  }
+
+  // Salva ou atualiza a disponibilidade de um dia.
+  const salvarDisponibilidade = async (diaSemana, horas, token, disponibilidadeExistente) => {
+    try {
+      // Define se será um cadastro ou uma edição.
+      const metodo = disponibilidadeExistente ? 'PUT' : 'POST'
+
+      // Define a URL conforme a existência do registro.
+      const url = disponibilidadeExistente
+        ? `http://localhost:3001/disponibilidade/${disponibilidadeExistente.id}`
+        : 'http://localhost:3001/disponibilidade'
+
+      // Envia os dados para o backend.
+      const resposta = await fetch(url, {
+        method: metodo,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          dia_semana: diaSemana,
+          horas_disponiveis: Number(horas)
+        })
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        mostrarFeedback(dados.mensagem || 'Não foi possível salvar a disponibilidade.', 'erro')
+        return false
+      }
+
+      return dados.disponibilidade || false
+
+    } catch (erro) {
+      console.error('Erro ao salvar disponibilidade:', erro)
+      mostrarFeedback('Não foi possível confirmar o salvamento da disponibilidade. Verifique a conexão e tente novamente.', 'erro')
+      return false
+    }
+  }
+
+  // Salva a disponibilidade de todos os dias da semana.
+  const salvarTodasDisponibilidades = async ({ mostrarSucesso = true, contextoGeracao = false } = {}) => {
+    if (disponibilidadeSavePromiseRef.current) {
+      return disponibilidadeSavePromiseRef.current
+    }
+
+    setSalvandoDisponibilidade(true)
+    const operacao = (async () => {
+    const token = localStorage.getItem('token')
+
+    if (!token) {
+      mostrarFeedback('Faça login para salvar sua disponibilidade.', 'aviso')
+      return false
+    }
+
+    if (!disponibilidadeCarregada) {
+      const disponibilidadeAtual = await buscarDisponibilidade(token, true, false)
+      if (!disponibilidadeAtual) {
+        mostrarFeedback('Não foi possível carregar a disponibilidade atual. Nenhuma gravação foi feita.', 'erro')
+        return false
+      }
+      mostrarFeedback('A disponibilidade foi carregada. Confira os valores e clique novamente para salvar ou gerar o cronograma.', 'informacao')
+      return false
+    }
+
+    const horasParaSalvar = { ...horasPorDia }
+    const registrosDisponibilidade = await buscarDisponibilidade(token, false, false)
+    if (!registrosDisponibilidade) {
+      mostrarFeedback('Não foi possível confirmar a disponibilidade salva. Nenhuma gravação foi feita.', 'erro')
+      return false
+    }
+    const registrosAtualizados = [...registrosDisponibilidade]
+
+    const diasDaSemana = [
+      'segunda',
+      'terca',
+      'quarta',
+      'quinta',
+      'sexta',
+      'sabado',
+      'domingo'
+    ]
+
+    // Salva um dia por vez para evitar conflitos entre requisições.
+    for (const dia of diasDaSemana) {
+      const disponibilidadeSalva = await salvarDisponibilidade(
+        dia,
+        horasParaSalvar[dia],
+        token,
+        registrosAtualizados.find(registro => registro.dia_semana === dia)
+      )
+
+      if (!disponibilidadeSalva) {
+        return false
+      }
+
+      const indice = registrosAtualizados.findIndex(registro => registro.dia_semana === dia)
+      if (indice >= 0) registrosAtualizados[indice] = disponibilidadeSalva
+      else registrosAtualizados.push(disponibilidadeSalva)
+    }
+
+    const disponibilidadeConfirmada = await buscarDisponibilidade(token, true, false)
+    if (!disponibilidadeConfirmada) {
+      mostrarFeedback(
+        contextoGeracao
+          ? 'Os valores foram enviados para salvar, mas não foi possível confirmar a disponibilidade no servidor. O cronograma não foi gerado.'
+          : 'Os valores foram enviados para salvar, mas a tela não conseguiu confirmar a disponibilidade atual. Recarregue os dados antes de gerar o cronograma.',
+        'aviso'
+      )
+      return false
+    }
+
+    if (mostrarSucesso) {
+      mostrarFeedback('Disponibilidade semanal salva com sucesso!', 'sucesso')
+    }
+    return true
+    })()
+
+    disponibilidadeSavePromiseRef.current = operacao
+    try {
+      return await operacao
+    } finally {
+      disponibilidadeSavePromiseRef.current = null
+      setSalvandoDisponibilidade(false)
     }
   }
 
@@ -323,17 +1502,80 @@ function App() {
 
       // Verifica se a consulta foi realizada com sucesso.
       if (!resposta.ok) {
-        console.error('Erro ao buscar cronograma:', dados.mensagem)
-        return
+        console.error('Erro ao buscar cronograma:', dados.mensagem || resposta.statusText)
+        return false
+      }
+
+      if (!Array.isArray(dados.cronograma)) {
+        console.error('Resposta inválida ao buscar cronograma.')
+        return false
       }
 
       // Atualiza o cronograma no React.
       setCronograma(dados.cronograma)
+      return true
 
     } catch (erro) {
       console.error('Erro ao conectar com o servidor:', erro)
+      return false
     }
   }
+
+  // Gera e salva um cronograma com base nas atividades e disponibilidade.
+  const gerarCronograma = async () => {
+    const token = localStorage.getItem('token')
+
+    if (!token) {
+      mostrarFeedback('Faça login para gerar seu cronograma.', 'aviso')
+      return
+    }
+
+    try {
+      const disponibilidadeSalva = await salvarTodasDisponibilidades({
+        mostrarSucesso: false,
+        contextoGeracao: true
+      })
+      if (!disponibilidadeSalva) return
+
+      const resposta = await fetch('http://localhost:3001/cronograma/gerar', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+
+      const dados = await resposta.json()
+
+      if (!resposta.ok) {
+        mostrarFeedback(dados.mensagem || 'Não foi possível gerar o cronograma.', 'erro')
+        return
+      }
+
+      setSobrecargaCronograma(dados.sobrecarga?.existe === true)
+      const cronogramaAtualizado = await buscarCronograma(token)
+
+      if (!cronogramaAtualizado) {
+        mostrarFeedback('O cronograma foi gerado, mas não foi possível atualizar a lista exibida. Recarregue a página para conferir os dados recentes.', 'aviso')
+        return
+      }
+
+      if (dados.sobrecarga?.existe === true) {
+        const quantidade = dados.sobrecarga.total_atividades
+        const atividades = quantidade === 1
+          ? '1 atividade não coube'
+          : `${quantidade} atividades não couberam`
+
+        mostrarFeedback(`Cronograma gerado, mas ${atividades}. Ainda são necessárias ${formatarHorasMinutos(dados.sobrecarga.horas_necessarias)}.`, 'aviso')
+      } else {
+        mostrarFeedback('Cronograma gerado com sucesso!', 'sucesso')
+      }
+    } catch (erro) {
+      console.error('Erro ao gerar cronograma:', erro)
+      mostrarFeedback('Erro ao conectar com o servidor.', 'erro')
+    }
+  }
+
+  const concluirEstudo = (id) => alterarStatusOcorrencia(id, 'concluida', true)
 
   // Verifica a autenticação quando a aplicação é carregada.
   useEffect(() => {
@@ -352,6 +1594,35 @@ function App() {
     .filter(estudo => !estudo.concluida)
     .sort((a, b) => new Date(a.data_estudo) - new Date(b.data_estudo))
 
+  const dataNoFusoSaoPaulo = valor => {
+    const partes = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date(valor))
+    const valores = Object.fromEntries(partes.map(parte => [parte.type, parte.value]))
+    return `${valores.year}-${valores.month}-${valores.day}`
+  }
+  const formatarDataProgramada = valor => {
+    const [ano, mes, dia] = String(valor).slice(0, 10).split('-')
+    return `${dia}/${mes}/${ano}`
+  }
+  const dataAtual = dataNoFusoSaoPaulo(new Date())
+  const estudosDeHoje = estudosPendentes.filter(
+    estudo => String(estudo.data_estudo).slice(0, 10) === dataAtual
+  )
+  const estudosConcluidosHoje = cronograma
+    .filter(estudo => (
+      estudo.concluida === true &&
+      estudo.concluida_em &&
+      dataNoFusoSaoPaulo(estudo.concluida_em) === dataAtual
+    ))
+    .sort((a, b) => new Date(a.concluida_em) - new Date(b.concluida_em))
+  const proximoEstudo = estudosPendentes.find(
+    estudo => String(estudo.data_estudo).slice(0, 10) > dataAtual
+  )
+
   // Calcula o total de horas disponíveis na semana.
   const totalHorasDisponiveis = disponibilidade.reduce(
     (total, dia) => total + Number(dia.horas_disponiveis),
@@ -366,9 +1637,21 @@ function App() {
         ).length / atividades.length) * 100
       )
     : 0
+  const tempoSelecionadoSugestoesIA = sugestoesPlanejamentoIA.reduce(
+    (total, sugestao) => total + (
+      sugestao.selecionada ? Number(sugestao.tempo_estimado) || 0 : 0
+    ),
+    0
+  )
 
   return (
     <main className="pagina-inicial" data-theme="light">
+      <FeedbackMessage feedback={feedback} onDismiss={dispensarFeedback} />
+      <ConfirmationDialog
+        confirmation={confirmation}
+        onCancel={() => responderConfirmacao(false)}
+        onConfirm={() => responderConfirmacao(true)}
+      />
 
       {/* Tela de login e cadastro */}
       {telaAtual === 'acesso' && (
@@ -389,8 +1672,11 @@ function App() {
                 id="email-login"
                 placeholder="Digite seu e-mail"
                 value={emailLogin}
-                onChange={(e) => setEmailLogin(e.target.value)}
+                aria-invalid={Boolean(errosLogin.emailLogin)}
+                aria-describedby={errosLogin.emailLogin ? 'erro-email-login' : undefined}
+                onChange={(e) => { setEmailLogin(e.target.value); setErrosLogin(atual => ({ ...atual, emailLogin: '' })) }}
               />
+              {errosLogin.emailLogin && <p id="erro-email-login" className="erro-campo-formulario" role="alert">{errosLogin.emailLogin}</p>}
 
               <label htmlFor="senha-login">Senha</label>
               <input
@@ -398,8 +1684,11 @@ function App() {
                 id="senha-login"
                 placeholder="Digite sua senha"
                 value={senhaLogin}
-                onChange={(e) => setSenhaLogin(e.target.value)}
+                aria-invalid={Boolean(errosLogin.senhaLogin)}
+                aria-describedby={errosLogin.senhaLogin ? 'erro-senha-login' : undefined}
+                onChange={(e) => { setSenhaLogin(e.target.value); setErrosLogin(atual => ({ ...atual, senhaLogin: '' })) }}
               />
+              {errosLogin.senhaLogin && <p id="erro-senha-login" className="erro-campo-formulario" role="alert">{errosLogin.senhaLogin}</p>}
 
               <button type="submit">
                 Entrar
@@ -441,7 +1730,7 @@ function App() {
               Crie sua conta e comece a organizar sua jornada.
             </p>
 
-            <form>
+            <form onSubmit={evento => { evento.preventDefault(); cadastrarUsuario() }}>
 
               {mensagemCadastro && (
                 <p className="mensagem-sucesso">
@@ -454,8 +1743,11 @@ function App() {
                 id="nome-cadastro"
                 placeholder="Digite seu nome"
                 value={nome}
-                onChange={(e) => setNome(e.target.value)}
+                aria-invalid={Boolean(errosCadastro.nome)}
+                aria-describedby={errosCadastro.nome ? 'erro-nome-cadastro' : undefined}
+                onChange={(e) => { setNome(e.target.value); setErrosCadastro(atual => ({ ...atual, nome: '' })) }}
               />
+              {errosCadastro.nome && <p id="erro-nome-cadastro" className="erro-campo-formulario" role="alert">{errosCadastro.nome}</p>}
 
               <label htmlFor="email-cadastro">E-mail</label>
               <input
@@ -463,8 +1755,11 @@ function App() {
                 id="email-cadastro"
                 placeholder="Digite seu e-mail"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                aria-invalid={Boolean(errosCadastro.email)}
+                aria-describedby={errosCadastro.email ? 'erro-email-cadastro' : undefined}
+                onChange={(e) => { setEmail(e.target.value); setErrosCadastro(atual => ({ ...atual, email: '' })) }}
               />
+              {errosCadastro.email && <p id="erro-email-cadastro" className="erro-campo-formulario" role="alert">{errosCadastro.email}</p>}
 
               <label htmlFor="senha-cadastro">Senha</label>
               <input
@@ -472,8 +1767,11 @@ function App() {
                 id="senha-cadastro"
                 placeholder="Crie uma senha"
                 value={senha}
-                onChange={(e) => setSenha(e.target.value)}
+                aria-invalid={Boolean(errosCadastro.senha)}
+                aria-describedby={errosCadastro.senha ? 'erro-senha-cadastro' : undefined}
+                onChange={(e) => { setSenha(e.target.value); setErrosCadastro(atual => ({ ...atual, senha: '' })) }}
               />
+              {errosCadastro.senha && <p id="erro-senha-cadastro" className="erro-campo-formulario" role="alert">{errosCadastro.senha}</p>}
 
               <label htmlFor="confirmar-senha">Confirmar senha</label>
               <input
@@ -481,10 +1779,13 @@ function App() {
                 id="confirmar-senha"
                 placeholder="Confirme sua senha"
                 value={confirmarSenha}
-                onChange={(e) => setConfirmarSenha(e.target.value)}
+                aria-invalid={Boolean(errosCadastro.confirmarSenha)}
+                aria-describedby={errosCadastro.confirmarSenha ? 'erro-confirmar-senha' : undefined}
+                onChange={(e) => { setConfirmarSenha(e.target.value); setErrosCadastro(atual => ({ ...atual, confirmarSenha: '' })) }}
               />
+              {errosCadastro.confirmarSenha && <p id="erro-confirmar-senha" className="erro-campo-formulario" role="alert">{errosCadastro.confirmarSenha}</p>}
 
-              <button type="submit" onClick={cadastrarUsuario}>
+              <button type="submit">
                 Criar minha conta
               </button>
 
@@ -703,35 +2004,59 @@ function App() {
           <nav className="menu-navegacao">
             <p className="menu-titulo">MENU PRINCIPAL</p>
 
-            <a href="#painel" className="menu-item ativo">
+            <button
+              type="button"
+              className={`menu-item ${paginaAtiva === 'painel' ? 'ativo' : ''}`}
+              onClick={() => navegarPagina('painel')}
+            >
               <span>⌂</span>
               Visão geral
-            </a>
+            </button>
 
-            <a href="#materias" className="menu-item">
+            <button
+              type="button"
+              className={`menu-item ${paginaAtiva === 'materias' ? 'ativo' : ''}`}
+              onClick={() => navegarPagina('materias')}
+            >
               <span>▤</span>
               Matérias
-            </a>
+            </button>
 
-            <a href="#cronograma" className="menu-item">
-              <span>▦</span>
-              Cronograma
-            </a>
-
-            <a href="#atividades" className="menu-item">
+            <button
+              type="button"
+              className={`menu-item ${paginaAtiva === 'atividades' ? 'ativo' : ''}`}
+              onClick={() => navegarPagina('atividades')}
+            >
               <span>✓</span>
               Atividades
-            </a>
+            </button>
 
-            <a href="#exercicios" className="menu-item">
+            <button
+              type="button"
+              className={`menu-item ${paginaAtiva === 'cronograma' ? 'ativo' : ''}`}
+              onClick={() => navegarPagina('cronograma')}
+            >
+              <span>▦</span>
+              Cronograma
+            </button>
+
+            <button
+              type="button"
+              className={`menu-item ${paginaAtiva === 'exercicios' ? 'ativo' : ''}`}
+              onClick={() => navegarPagina('exercicios')}
+            >
               <span>✎</span>
               Exercícios
-            </a>
+            </button>
 
-            <a href="#progresso" className="menu-item">
+            <button
+              type="button"
+              className={`menu-item ${paginaAtiva === 'progresso' ? 'ativo' : ''}`}
+              onClick={() => navegarPagina('progresso')}
+            >
               <span>◷</span>
               Meu progresso
-            </a>
+            </button>
           </nav>
 
           <div className="menu-rodape">
@@ -764,6 +2089,8 @@ function App() {
             </div>
           </header>
 
+          {paginaAtiva === 'painel' && (
+            <>
           <div className="dashboard-boas-vindas">
             <span className="cabecalho-etiqueta">
               SEU ESPAÇO DE APRENDIZADO
@@ -787,7 +2114,9 @@ function App() {
 
             <article className="card-resumo">
               <span>Atividades pendentes</span>
-              <strong>{atividades.length}</strong>
+              <strong>
+                {atividades.filter(atividade => atividade.status !== 'concluida').length}
+              </strong>
               <p>O que ainda precisa ser feito</p>
             </article>
 
@@ -806,13 +2135,15 @@ function App() {
 
           {/* AVISO DE PLANEJAMENTO */}
 
-          <div className="aviso-planejamento">
-            <span>!</span>
-            <p>
-              Seu planejamento está um pouquinho cheio.
-              Vamos reorganizar?
-            </p>
-          </div>
+          {sobrecargaCronograma === true && (
+            <div className="aviso-planejamento">
+              <span>!</span>
+              <p>
+                Seu planejamento está um pouquinho cheio.
+                Vamos reorganizar?
+              </p>
+            </div>
+          )}
 
           {/* PLANO DE HOJE E EVOLUÇÃO */}
 
@@ -827,26 +2158,69 @@ function App() {
                   <p>Pequenos passos fazem a diferença.</p>
                 </div>
 
-                {estudosPendentes.length > 0 ? (
-                  estudosPendentes.map(estudo => (
-                    <div className="atividade-item" key={estudo.id}>
-                      <span className="atividade-checkbox pendente"></span>
+                {estudosDeHoje.length > 0 ? (
+                  estudosDeHoje.map(estudo => {
+                    return (
+                      <div className="atividade-item" key={estudo.id}>
+                        <div className="acoes-plano-hoje">
+                          <span className="status-atividade status-atividade-pendente">Pendente</span>
+                          <button type="button" className="botao-acao-estudo" onClick={() => concluirEstudo(estudo.id)}>
+                            Concluir
+                          </button>
+                        </div>
 
-                      <div className="atividade-info">
-                        <h4>{estudo.titulo}</h4>
+                        <div className="atividade-info">
+                          <h4>{estudo.titulo}</h4>
 
-                        <p>
-                          {estudo.materia} • {estudo.duracao_minutos} minutos
-                        </p>
+                          <p>
+                            {estudo.materia} • {formatarHorasMinutos(estudo.duracao_minutos / 60)}
+                          </p>
 
-                        <span className="status-pendente">
-                          {new Date(estudo.data_estudo).toLocaleDateString('pt-BR')}
-                        </span>
+                          <span className="status-pendente">
+                            {new Date(estudo.data_estudo).toLocaleDateString('pt-BR')}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    )
+                  })
                 ) : (
-                  <p>Você ainda não tem estudos pendentes no cronograma. Que tal organizar seu próximo passo?</p>
+                  <p>
+                    {proximoEstudo
+                      ? `Você não tem estudos pendentes para hoje. Próximo estudo agendado para ${new Date(`${String(proximoEstudo.data_estudo).slice(0, 10)}T00:00:00`).toLocaleDateString('pt-BR')}.`
+                      : 'Não há estudos pendentes para hoje nem próximos estudos pendentes.'}
+                  </p>
+                )}
+
+                {estudosConcluidosHoje.length > 0 && (
+                  <section className="estudos-concluidos-hoje" aria-labelledby="titulo-concluidos-hoje">
+                    <h4 id="titulo-concluidos-hoje">Concluídos hoje</h4>
+                    {estudosConcluidosHoje.map(estudo => {
+                      return (
+                        <div className="atividade-item atividade-concluida-hoje" key={estudo.id}>
+                          <div className="acoes-plano-hoje">
+                            <span className="status-atividade status-atividade-concluida">Concluída</span>
+                            <button type="button" className="botao-acao-estudo" onClick={() => alterarStatusOcorrencia(estudo.id, 'pendente', true)}>
+                              Reabrir
+                            </button>
+                          </div>
+                          <div className="atividade-info">
+                            <h4>{estudo.titulo}</h4>
+                            <p>
+                              {estudo.materia} • {formatarHorasMinutos(estudo.duracao_minutos / 60)}
+                            </p>
+                            <span className="status-concluida">
+                              Concluída em {new Intl.DateTimeFormat('pt-BR', {
+                                timeZone: 'America/Sao_Paulo',
+                                dateStyle: 'short',
+                                timeStyle: 'short'
+                              }).format(new Date(estudo.concluida_em))}
+                              {' • Programada para '}{formatarDataProgramada(estudo.data_estudo)}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </section>
                 )}
               </article>
 
@@ -860,11 +2234,14 @@ function App() {
 
                 <div className="progresso-cabecalho">
                   <span>Progresso geral</span>
-                  <strong>65%</strong>
+                  <strong>{progressoEstudos}%</strong>
                 </div>
 
                 <div className="barra-progresso">
-                  <div className="barra-progresso-preenchida"></div>
+                  <div
+                    className="barra-progresso-preenchida"
+                    style={{ width: `${progressoEstudos}%` }}
+                  ></div>
                 </div>
 
                 <div className="resultado-exercicios">
@@ -925,6 +2302,886 @@ function App() {
               </div>
             </div>
           </section>
+
+            </>
+          )}
+
+          {/* GERENCIAMENTO DE MATÉRIAS */}
+          {paginaAtiva === 'materias' && (
+          <section className="dashboard-secao secao-materias" id="materias">
+            <div className="secao-cabecalho">
+              <div>
+                <h3>Minhas matérias</h3>
+                <p>Organize os assuntos que fazem parte da sua jornada.</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMateriaEmEdicao(null)
+                  setNomeMateria('')
+                  setMostrarFormularioMateria(!mostrarFormularioMateria)
+                }}
+              >
+                {mostrarFormularioMateria ? 'Cancelar' : '+ Nova matéria'}
+              </button>
+            </div>
+
+            {mostrarFormularioMateria && (
+              <form
+                onSubmit={async (evento) => {
+                  evento.preventDefault()
+
+                  const token = localStorage.getItem('token')
+                  const materia = {
+                    nome: nomeMateria.trim(),
+                    objetivo: objetivoMateria.trim(),
+                    nivel: nivelMateria,
+                    tipo_trilha: tipoTrilhaMateria
+                  }
+
+                  let sucesso = false
+
+                  if (materiaEmEdicao) {
+                    sucesso = await editarMateria(
+                      materiaEmEdicao.id,
+                      materia,
+                      token
+                    )
+                  } else {
+                    sucesso = await cadastrarMateria(materia, token)
+                  }
+
+                  if (sucesso) {
+                    setNomeMateria('')
+                    setObjetivoMateria('')
+                    setNivelMateria('iniciante')
+                    setTipoTrilhaMateria('sugerida')
+                    setMateriaEmEdicao(null)
+                    setMostrarFormularioMateria(false)
+                  }
+                }}
+              >
+                <label htmlFor="nome-materia">Nome da matéria</label>
+
+                <input
+                  id="nome-materia"
+                  type="text"
+                  value={nomeMateria}
+                  onChange={(evento) => setNomeMateria(evento.target.value)}
+                  placeholder="Ex.: JavaScript, Lógica de programação..."
+                  maxLength={100}
+                  required
+                />
+
+                <label htmlFor="objetivo-materia">O que você deseja alcançar com esta matéria?</label>
+
+                <textarea
+                  id="objetivo-materia"
+                  value={objetivoMateria}
+                  onChange={(evento) => setObjetivoMateria(evento.target.value)}
+                  placeholder="Ex.: Aprender JavaScript para desenvolver aplicações web."
+                  maxLength={200}
+                />
+
+                <label htmlFor="nivel-materia">Qual é seu nível de conhecimento?</label>
+
+                <select
+                  id="nivel-materia"
+                  value={nivelMateria}
+                  onChange={(evento) => setNivelMateria(evento.target.value)}
+                >
+                  <option value="iniciante">Iniciante</option>
+                  <option value="intermediario">Intermediário</option>
+                  <option value="avancado">Avançado</option>
+                </select>
+
+                <label htmlFor="tipo-trilha-materia">Como deseja organizar seu aprendizado?</label>
+
+                <select
+                  id="tipo-trilha-materia"
+                  value={tipoTrilhaMateria}
+                  onChange={(evento) => setTipoTrilhaMateria(evento.target.value)}
+                >
+                  <option value="sugerida">Quero uma trilha sugerida</option>
+                  <option value="propria">Quero criar minha própria trilha</option>
+                </select>
+
+                <button type="submit">
+                  {materiaEmEdicao ? 'Salvar alterações' : 'Cadastrar matéria'}
+                </button>
+              </form>
+            )}
+
+            <div className="lista-materias">
+              {materias.length > 0 ? (
+                materias.map((materia) => (
+                  <article className="materia-item" key={materia.id}>
+                    <span>{materia.nome}</span>
+
+                    <div className="acoes-materia">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMateriaEmEdicao(materia)
+                          setNomeMateria(materia.nome)
+                          setObjetivoMateria(materia.objetivo || '')
+                          setNivelMateria(materia.nivel || 'iniciante')
+                          setTipoTrilhaMateria(materia.tipo_trilha || 'sugerida')
+                          setMostrarFormularioMateria(true)
+                        }}
+                      >
+                        Editar
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const token = localStorage.getItem('token')
+                          excluirMateria(materia.id, token)
+                        }}
+                      >
+                        Excluir
+                      </button>
+                    </div>
+                  </article>
+                ))
+              ) : (
+                <p>Você ainda não cadastrou matérias. Comece adicionando sua primeira!</p>
+              )}
+            </div>
+          </section>
+          )}
+
+          {/* CRONOGRAMA DE ESTUDOS */}
+          {paginaAtiva === 'cronograma' && (
+            <section className="dashboard-secao secao-cronograma">
+              <div className="secao-cabecalho">
+                <div>
+                  <h3>Meu cronograma</h3>
+                  <p>
+                    Organize seus estudos e acompanhe o que precisa ser feito.
+                  </p>
+                </div>
+              </div>
+
+              {/* DISPONIBILIDADE SEMANAL */}
+              <div className="disponibilidade-semanal">
+                <div className="disponibilidade-cabecalho">
+                  <h4>Minha disponibilidade</h4>
+                  <p>Informe quantas horas você pode dedicar aos estudos em cada dia.</p>
+                </div>
+
+                <div className="disponibilidade-dias">
+                  {[
+                    { valor: 'segunda', nome: 'Segunda-feira' },
+                    { valor: 'terca', nome: 'Terça-feira' },
+                    { valor: 'quarta', nome: 'Quarta-feira' },
+                    { valor: 'quinta', nome: 'Quinta-feira' },
+                    { valor: 'sexta', nome: 'Sexta-feira' },
+                    { valor: 'sabado', nome: 'Sábado' },
+                    { valor: 'domingo', nome: 'Domingo' }
+                  ].map(dia => (
+                    <div className="disponibilidade-dia" key={dia.valor}>
+                      <label htmlFor={`horas-${dia.valor}`}>
+                        {dia.nome}
+                      </label>
+
+                      <div className="campo-horas">
+                        <input
+                          id={`horas-${dia.valor}`}
+                          type="text"
+                          inputMode="decimal"
+                          value={horasPorDia[dia.valor]}
+                          disabled={salvandoDisponibilidade}
+                          onChange={evento => {
+                            const valor = evento.target.value.replace(',', '.')
+
+                            if (valor === '' || (/^\d*\.?\d*$/.test(valor) && Number(valor) <= 24)) {
+                              setHorasPorDia({
+                                ...horasPorDia,
+                                [dia.valor]: valor
+                              })
+                            }
+                          }}
+                        />
+                        <span>h</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="total-horas-semana">
+                  <span>Total disponível na semana</span>
+                  <strong>
+                    {formatarHorasMinutos(totalHorasSemana)}
+                  </strong>
+                </div>
+
+                <button
+                  type="button"
+                  className="botao-salvar-disponibilidade"
+                  onClick={salvarTodasDisponibilidades}
+                  disabled={salvandoDisponibilidade}
+                >
+                  {salvandoDisponibilidade ? 'Salvando disponibilidade...' : 'Salvar disponibilidade'}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                className="botao-gerar-cronograma"
+                onClick={gerarCronograma}
+                disabled={salvandoDisponibilidade}
+              >
+                {salvandoDisponibilidade ? 'Salvando disponibilidade...' : 'Gerar meu cronograma'}
+              </button>
+
+              <div className="resumo-cronograma">
+                <article className="card-resumo">
+                  <span>Estudos pendentes</span>
+                  <strong>{estudosPendentes.length}</strong>
+                </article>
+
+                <article className="card-resumo">
+                  <span>Estudos concluídos</span>
+                  <strong>
+                    {cronograma.filter(estudo => estudo.concluida).length}
+                  </strong>
+                </article>
+              </div>
+
+              <div className="lista-cronograma">
+                {cronograma.length > 0 ? (
+                  cronograma.map(estudo => {
+                      const statusOcorrencia = estudo.concluida ? 'concluida' : 'pendente'
+                      return (
+                      <article className="estudo-cronograma" key={estudo.id}>
+                        <div className="estudo-cronograma-data">
+                          <strong>
+                            {new Date(estudo.data_estudo).toLocaleDateString(
+                              'pt-BR',
+                              { weekday: 'short' }
+                            )}
+                          </strong>
+
+                          <span>
+                            {new Date(estudo.data_estudo).toLocaleDateString(
+                              'pt-BR'
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="estudo-cronograma-info">
+                          <h4>{estudo.titulo}</h4>
+                          <p>{estudo.materia}</p>
+                          <span>{formatarHorasMinutos(estudo.duracao_minutos / 60)}</span>
+                        </div>
+
+                        <div className="acoes-estudo-cronograma">
+                          <span className={`status-atividade status-atividade-${statusOcorrencia}`}>
+                            {estudo.concluida ? 'Concluída' : 'Pendente'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => alterarStatusOcorrencia(
+                              estudo.id,
+                              estudo.concluida ? 'pendente' : 'concluida',
+                              true
+                            )}
+                          >
+                            {estudo.concluida ? 'Reabrir' : 'Concluir'}
+                          </button>
+                        </div>
+                      </article>
+                      )
+                  })
+                ) : (
+                  <p>
+                    Seu cronograma ainda está vazio. Gere seu planejamento
+                    para começar a organizar seus estudos.
+                  </p>
+                )}
+              </div>
+            </section>
+          )}
+
+          {paginaAtiva === 'atividades' && (
+            <section className="secao-atividades">
+              <header className="cabecalho-atividades">
+                <h2>Planeje seus estudos</h2>
+                <p>
+                  Organize novas atividades com apoio da IA ou continue
+                  acompanhando seus estudos cadastrados.
+                </p>
+              </header>
+
+              <section className="planejamento-ia">
+                <div className="cabecalho-bloco-atividades">
+                  <div>
+                    <h3>Planejar estudos com IA</h3>
+                    <p>
+                      Escolha uma matéria e personalize o foco do seu plano.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="planejamento-ia-campos">
+                  <div className="campo-planejamento-ia">
+                    <label htmlFor="materia-planejamento-ia">Matéria</label>
+                    <select
+                      id="materia-planejamento-ia"
+                      value={materiaPlanejamentoIA}
+                      onChange={evento => {
+                        const materiaId = evento.target.value
+                        const materiaSelecionada = materias.find(
+                          materia => String(materia.id) === materiaId
+                        )
+
+                        setMateriaPlanejamentoIA(materiaId)
+                        setNivelPlanejamentoIA(
+                          materiaSelecionada?.nivel || 'iniciante'
+                        )
+                        setErroPlanejamentoIA('')
+                        setMensagemPlanejamentoIA('')
+                      }}
+                    >
+                      <option value="">Selecione uma matéria</option>
+                      {materias.map(materia => (
+                        <option key={materia.id} value={materia.id}>
+                          {materia.nome}
+                        </option>
+                      ))}
+                    </select>
+                    {materias.length === 0 && (
+                      <span className="ajuda-planejamento-ia">
+                        Cadastre uma matéria antes de planejar seus estudos.
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="campo-planejamento-ia">
+                    <label htmlFor="nivel-planejamento-ia">
+                      Nível de conhecimento
+                    </label>
+                    <select
+                      id="nivel-planejamento-ia"
+                      value={nivelPlanejamentoIA}
+                      onChange={evento => setNivelPlanejamentoIA(evento.target.value)}
+                      disabled={!materiaPlanejamentoIA}
+                    >
+                      <option value="iniciante">Iniciante</option>
+                      <option value="intermediario">Intermediário</option>
+                      <option value="avancado">Avançado</option>
+                    </select>
+                    <span className="ajuda-planejamento-ia">
+                      Você pode ajustar o nível sem alterar o cadastro da matéria.
+                    </span>
+                  </div>
+
+                  <div className="campo-planejamento-ia campo-objetivo-planejamento">
+                    <label htmlFor="objetivo-aprendizado-ia">
+                      O que deseja aprender ou aprofundar? (opcional)
+                    </label>
+                    <textarea
+                      id="objetivo-aprendizado-ia"
+                      value={objetivoAprendizadoIA}
+                      onChange={evento => setObjetivoAprendizadoIA(evento.target.value)}
+                      maxLength={200}
+                      placeholder="Ex.: compreender funções assíncronas em JavaScript."
+                    />
+                    <span className="ajuda-planejamento-ia">
+                      O objetivo é opcional e pode ser deixado em branco.
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="botao-planejamento-principal"
+                    onClick={gerarSugestoesPlanejamentoIA}
+                    disabled={!materiaPlanejamentoIA || carregandoPlanejamentoIA}
+                  >
+                    {carregandoPlanejamentoIA ? 'Gerando sugestões...' : 'Gerar sugestões'}
+                  </button>
+                  {erroPlanejamentoIA && (
+                    <p className="mensagem-planejamento-ia erro-planejamento-ia" role="alert">
+                      {erroPlanejamentoIA}
+                    </p>
+                  )}
+                  {mensagemPlanejamentoIA && (
+                    <p className="mensagem-planejamento-ia" role="status">
+                      {mensagemPlanejamentoIA}
+                    </p>
+                  )}
+                </div>
+              </section>
+
+              <section className="sugestoes-planejamento">
+                <div className="cabecalho-bloco-atividades">
+                  <div>
+                    <h3>Sugestões para revisar</h3>
+                    <p>
+                      Revise e edite cada sugestão antes de decidir quais adicionar.
+                    </p>
+                  </div>
+                  <span className="contador-sugestoes">
+                    {sugestoesPlanejamentoIA.length}{' '}
+                    {sugestoesPlanejamentoIA.length === 1 ? 'sugestão' : 'sugestões'}
+                  </span>
+                </div>
+
+                {sugestoesPlanejamentoIA.length === 0 ? (
+                  <p className="estado-vazio-planejamento">
+                    Selecione uma matéria e gere sugestões para começar. Nenhuma
+                    atividade será criada automaticamente.
+                  </p>
+                ) : (
+                  <div className="lista-sugestoes-planejamento">
+                    {sugestoesPlanejamentoIA.map(sugestao => (
+                      <article
+                        className="cartao-sugestao-planejamento"
+                        key={sugestao.id}
+                      >
+                        <label className="selecao-sugestao-planejamento">
+                          <input
+                            aria-label={`Selecionar sugestão: ${sugestao.titulo}`}
+                            type="checkbox"
+                            checked={Boolean(sugestao.selecionada)}
+                            onChange={evento =>
+                              atualizarSugestaoPlanejamentoIA(
+                                sugestao.id,
+                                'selecionada',
+                                evento.target.checked
+                              )
+                            }
+                          />
+                          <span>Selecionar esta sugestão</span>
+                        </label>
+
+                        <div className="campos-sugestao-planejamento">
+                          <div className="campo-planejamento-ia campo-titulo-sugestao">
+                            <label htmlFor={`titulo-sugestao-${sugestao.id}`}>
+                              Título
+                            </label>
+                            <input
+                              id={`titulo-sugestao-${sugestao.id}`}
+                              type="text"
+                              value={sugestao.titulo}
+                              onChange={evento =>
+                                atualizarSugestaoPlanejamentoIA(
+                                  sugestao.id,
+                                  'titulo',
+                                  evento.target.value
+                                )
+                              }
+                            />
+                          </div>
+
+                          <div className="campo-planejamento-ia campo-conteudo-sugestao">
+                            <label htmlFor={`conteudo-sugestao-${sugestao.id}`}>
+                              Conteúdo a estudar
+                            </label>
+                            <textarea
+                              id={`conteudo-sugestao-${sugestao.id}`}
+                              value={sugestao.conteudo}
+                              onChange={evento =>
+                                atualizarSugestaoPlanejamentoIA(
+                                  sugestao.id,
+                                  'conteudo',
+                                  evento.target.value
+                                )
+                              }
+                            />
+                          </div>
+
+                          <div className="campo-planejamento-ia">
+                            <label htmlFor={`dificuldade-sugestao-${sugestao.id}`}>
+                              Dificuldade
+                            </label>
+                            <select
+                              id={`dificuldade-sugestao-${sugestao.id}`}
+                              value={sugestao.dificuldade}
+                              onChange={evento =>
+                                atualizarSugestaoPlanejamentoIA(
+                                  sugestao.id,
+                                  'dificuldade',
+                                  evento.target.value
+                                )
+                              }
+                            >
+                              <option value="baixa">Baixa</option>
+                              <option value="media">Média</option>
+                              <option value="alta">Alta</option>
+                            </select>
+                          </div>
+
+                          <div className="campo-planejamento-ia">
+                            <label htmlFor={`tempo-sugestao-${sugestao.id}`}>
+                              Tempo estimado (minutos)
+                            </label>
+                            <input
+                              id={`tempo-sugestao-${sugestao.id}`}
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={sugestao.tempo_estimado}
+                              onChange={evento =>
+                                atualizarSugestaoPlanejamentoIA(
+                                  sugestao.id,
+                                  'tempo_estimado',
+                                  evento.target.value
+                                )
+                              }
+                            />
+                          </div>
+
+                          <div className="campo-planejamento-ia">
+                            <label htmlFor={`prazo-sugestao-${sugestao.id}`}>
+                              Prazo (opcional)
+                            </label>
+                            <input
+                              id={`prazo-sugestao-${sugestao.id}`}
+                              type="date"
+                              value={sugestao.prazo || ''}
+                              onChange={evento =>
+                                atualizarSugestaoPlanejamentoIA(
+                                  sugestao.id,
+                                  'prazo',
+                                  evento.target.value
+                                )
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <p className="duracao-sugestao-planejamento">
+                          Duração estimada:{' '}
+                          <strong>{Number(sugestao.tempo_estimado) || 0} min</strong>
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+
+                <div className="acoes-sugestoes-planejamento">
+                  <p>
+                    Tempo selecionado:{' '}
+                    <strong>
+                      {formatarHorasMinutos(tempoSelecionadoSugestoesIA / 60)}
+                    </strong>
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      className="botao-planejamento-secundario"
+                      onClick={gerarSugestoesPlanejamentoIA}
+                      disabled={!materiaPlanejamentoIA || carregandoPlanejamentoIA}
+                    >
+                      {carregandoPlanejamentoIA ? 'Gerando sugestões...' : 'Gerar mais sugestões'}
+                    </button>
+                    <button
+                      type="button"
+                      className="botao-planejamento-principal"
+                      onClick={adicionarSugestoesSelecionadasIA}
+                      disabled={
+                        carregandoCadastroLoteIA ||
+                        !sugestoesPlanejamentoIA.some(sugestao => sugestao.selecionada)
+                      }
+                    >
+                      {carregandoCadastroLoteIA
+                        ? 'Adicionando...'
+                        : 'Adicionar selecionadas'}
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <section className="atividades-cadastradas">
+                <div className="cabecalho-bloco-atividades">
+                  <div>
+                    <h3>Atividades cadastradas</h3>
+                    <p>
+                      Acompanhe prazos, conteúdos e status das suas atividades.
+                    </p>
+                  </div>
+                </div>
+
+                {atividades.length === 0 ? (
+                  <p className="estado-vazio-planejamento">
+                    Você ainda não cadastrou atividades. Crie uma pelo
+                    planejamento ou pelo cadastro manual.
+                  </p>
+                ) : (
+                  <div className="lista-atividades-cadastradas">
+                    {atividades.map(atividade => {
+                      const materiaRelacionada = materias.find(
+                        materia => Number(materia.id) === Number(atividade.materia_id)
+                      )
+                      const atividadeConcluida = atividade.status === 'concluida'
+                      const statusAtividadeClasse = atividadeConcluida ? 'concluida' : 'pendente'
+                      const statusAtividadeTexto = atividadeConcluida ? 'Concluída' : 'Pendente'
+
+                      return (
+                        <article className="card-atividade" key={atividade.id}>
+                          <div className="card-atividade-cabecalho">
+                            <h3>{atividade.titulo}</h3>
+                            <span
+                              className={`indicador-status-atividade status-atividade-${statusAtividadeClasse}`}
+                              aria-label={`Status: ${statusAtividadeTexto}`}
+                            >
+                              {statusAtividadeTexto}
+                            </span>
+                          </div>
+
+                          <div className="card-atividade-detalhes">
+                            <p>
+                              <strong>Matéria:</strong>{' '}
+                              {materiaRelacionada?.nome || 'Matéria não encontrada'}
+                            </p>
+                            <p>
+                              <strong>Conteúdo:</strong>{' '}
+                              {atividade.conteudo || 'Não informado'}
+                            </p>
+                            <p>
+                              <strong>Dificuldade:</strong> {atividade.dificuldade}
+                            </p>
+                          </div>
+
+                          <div className="card-atividade-rodape">
+                            <p>
+                              <strong>Prazo:</strong>{' '}
+                              {atividade.prazo
+                                ? new Date(atividade.prazo).toLocaleDateString('pt-BR', {
+                                    timeZone: 'UTC'
+                                  })
+                                : 'Sem prazo'}
+                            </p>
+                            <p>
+                              <strong>Tempo estimado:</strong>{' '}
+                              {atividade.tempo_estimado} minutos
+                            </p>
+                            <div className="card-atividade-acoes">
+                              <button
+                                type="button"
+                                onClick={() => abrirEdicaoAtividade(atividade)}
+                              >
+                                Editar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => arquivarAtividade(
+                                  atividade.id,
+                                  localStorage.getItem('token')
+                                )}
+                              >
+                                Arquivar
+                              </button>
+                            </div>
+                          </div>
+                        </article>
+                      )
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section className="cadastro-manual">
+                <div className="cabecalho-bloco-atividades">
+                  <div>
+                    <h3>Cadastro manual</h3>
+                    <p>
+                      Prefere organizar por conta própria? Cadastre uma atividade
+                      sem usar o planejamento com IA.
+                    </p>
+                  </div>
+                  {!mostrarFormularioAtividade && (
+                    <button
+                      type="button"
+                      className="botao-planejamento-secundario"
+                      onClick={() => setMostrarFormularioAtividade(true)}
+                    >
+                      Cadastrar atividade manualmente
+                    </button>
+                  )}
+                </div>
+
+                {mostrarFormularioAtividade && (
+                  <form
+                    onSubmit={async (evento) => {
+                      evento.preventDefault()
+                      await salvarAtividade()
+                    }}
+                  >
+                    <label htmlFor="titulo-atividade">Título da atividade</label>
+                    <input
+                      id="titulo-atividade"
+                      type="text"
+                      value={tituloAtividade}
+                      aria-invalid={Boolean(errosAtividade.titulo)}
+                      aria-describedby={errosAtividade.titulo ? 'erro-titulo-atividade' : undefined}
+                      onChange={evento => { setTituloAtividade(evento.target.value); setErrosAtividade(atual => ({ ...atual, titulo: '' })) }}
+                    />
+                    {errosAtividade.titulo && <p id="erro-titulo-atividade" className="erro-campo-formulario" role="alert">{errosAtividade.titulo}</p>}
+
+                    <label htmlFor="materia-atividade">Matéria</label>
+                    <select
+                      id="materia-atividade"
+                      value={materiaAtividade}
+                      aria-invalid={Boolean(errosAtividade.materia)}
+                      aria-describedby={errosAtividade.materia ? 'erro-materia-atividade' : undefined}
+                      onChange={evento => { setMateriaAtividade(evento.target.value); setErrosAtividade(atual => ({ ...atual, materia: '' })) }}
+                    >
+                      <option value="">Selecione uma matéria</option>
+                      {materias.map(materia => (
+                        <option key={materia.id} value={materia.id}>
+                          {materia.nome}
+                        </option>
+                      ))}
+                    </select>
+                    {errosAtividade.materia && <p id="erro-materia-atividade" className="erro-campo-formulario" role="alert">{errosAtividade.materia}</p>}
+
+                    <label htmlFor="conteudo-atividade">Conteúdo a estudar</label>
+                    <textarea
+                      id="conteudo-atividade"
+                      value={conteudoAtividade}
+                      onChange={evento => setConteudoAtividade(evento.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={sugerirConteudoAtividade}
+                      disabled={carregandoSugestaoConteudo}
+                    >
+                      {carregandoSugestaoConteudo
+                        ? 'Gerando sugestão...'
+                        : 'Sugerir conteúdo com IA'}
+                    </button>
+                    {erroSugestaoConteudo && (
+                      <p role="alert">{erroSugestaoConteudo}</p>
+                    )}
+
+                    <label htmlFor="prazo-atividade">Prazo</label>
+                    <input
+                      id="prazo-atividade"
+                      type="date"
+                      value={prazoAtividade}
+                      onChange={evento => setPrazoAtividade(evento.target.value)}
+                    />
+
+                    <label htmlFor="dificuldade-atividade">Dificuldade</label>
+                    <select
+                      id="dificuldade-atividade"
+                      value={dificuldadeAtividade}
+                      onChange={evento => setDificuldadeAtividade(evento.target.value)}
+                    >
+                      <option value="baixa">Baixa</option>
+                      <option value="media">Média</option>
+                      <option value="alta">Alta</option>
+                    </select>
+
+                    <label htmlFor="tempo-atividade">Tempo estimado (minutos)</label>
+                    <input
+                      id="tempo-atividade"
+                      type="number"
+                      value={tempoAtividade}
+                      aria-invalid={Boolean(errosAtividade.tempo)}
+                      aria-describedby={errosAtividade.tempo ? 'erro-tempo-atividade' : undefined}
+                      onChange={evento => { setTempoAtividade(evento.target.value); setErrosAtividade(atual => ({ ...atual, tempo: '' })) }}
+                    />
+                    {errosAtividade.tempo && <p id="erro-tempo-atividade" className="erro-campo-formulario" role="alert">{errosAtividade.tempo}</p>}
+
+                    <button type="submit">
+                      {atividadeEmEdicao ? 'Salvar alterações' : 'Cadastrar atividade'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={fecharFormularioAtividade}
+                    >
+                      Cancelar
+                    </button>
+                  </form>
+                )}
+              </section>
+            </section>
+          )}
+
+          {paginaAtiva === 'exercicios' && (
+            <section className="dashboard-secao secao-materias">
+              <div className="secao-cabecalho">
+                <div>
+                  <h3>Exercícios</h3>
+                  <p>
+                    Gere questões com base no conteúdo das atividades cadastradas.
+                  </p>
+                </div>
+              </div>
+
+              {atividades.length === 0 && (
+                <p>Cadastre uma atividade antes de gerar exercícios.</p>
+              )}
+
+              <form
+                onSubmit={async evento => {
+                  evento.preventDefault()
+                  await gerarExercicios()
+                }}
+              >
+                <label htmlFor="atividade-exercicios">Atividade</label>
+                <select
+                  id="atividade-exercicios"
+                  value={atividadeSelecionadaExercicios}
+                  disabled={carregandoExercicios || atividades.length === 0}
+                  onChange={evento => {
+                    setAtividadeSelecionadaExercicios(evento.target.value)
+                    setTentativaExercicios(null)
+                    setErroExercicios('')
+                  }}
+                >
+                  <option value="">Selecione uma atividade</option>
+                  {atividades.map(atividade => (
+                    <option key={atividade.id} value={atividade.id}>
+                      {atividade.titulo}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  type="submit"
+                  disabled={
+                    carregandoExercicios ||
+                    atividades.length === 0 ||
+                    !atividadeSelecionadaExercicios
+                  }
+                >
+                  {carregandoExercicios ? 'Gerando exercícios...' : 'Gerar exercícios'}
+                </button>
+              </form>
+
+              {erroExercicios && <p role="alert">{erroExercicios}</p>}
+
+              {tentativaExercicios && (
+                <div className="lista-materias">
+                  {tentativaExercicios.questoes.map((questao, indice) => (
+                    <article className="card-atividade" key={questao.id}>
+                      <div className="card-atividade-cabecalho">
+                        <h3>Questão {indice + 1}</h3>
+                      </div>
+
+                      <p>{questao.enunciado}</p>
+
+                      <div>
+                        {['A', 'B', 'C', 'D'].map(opcao => (
+                          <p key={opcao}>
+                            <strong>{opcao})</strong> {questao.alternativas[opcao]}
+                          </p>
+                        ))}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
         </div>
       </section>
