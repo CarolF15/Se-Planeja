@@ -1153,7 +1153,8 @@ app.patch('/cronograma/:id/concluir', autenticarToken, async (req, res) => {
         }
 
         const estudoEncontrado = await conexao.query(
-            `SELECT c.id, c.atividade_id, c.concluida, a.arquivada_em
+            `SELECT c.id, c.atividade_id, c.concluida,
+                    a.arquivada_em, a.status AS status_atividade
              FROM cronograma c
              INNER JOIN atividades a ON c.atividade_id = a.id
              INNER JOIN materias m ON a.materia_id = m.id
@@ -1188,6 +1189,24 @@ app.patch('/cronograma/:id/concluir', autenticarToken, async (req, res) => {
         // ocorrência, mas acompanha a escolha da usuária para esta ação.
         let atividadeAtualizada = null;
         if (estudoEncontrado.rows[0].arquivada_em === null) {
+            const resumoOcorrencias = await conexao.query(
+                `SELECT
+                    COUNT(*)::INTEGER AS total,
+                    COUNT(*) FILTER (WHERE concluida IS NOT TRUE)::INTEGER AS abertas
+                 FROM cronograma
+                 WHERE atividade_id = $1`,
+                [atividadeId]
+            );
+
+            const totalOcorrencias = Number(resumoOcorrencias.rows[0].total);
+            const ocorrenciasAbertas = Number(resumoOcorrencias.rows[0].abertas);
+            const statusGlobal = totalOcorrencias > 0 && ocorrenciasAbertas === 0
+                ? 'concluida'
+                : statusSolicitado === 'em andamento' ||
+                    estudoEncontrado.rows[0].status_atividade === 'em andamento'
+                    ? 'em andamento'
+                    : 'pendente';
+
             const resultadoAtividade = await conexao.query(
                 `UPDATE atividades
                  SET status = $3
@@ -1197,7 +1216,7 @@ app.patch('/cronograma/:id/concluir', autenticarToken, async (req, res) => {
                    )
                    AND arquivada_em IS NULL
                  RETURNING *`,
-                [atividadeId, usuarioId, statusSolicitado]
+                [atividadeId, usuarioId, statusGlobal]
             );
 
             if (resultadoAtividade.rows.length === 0) {

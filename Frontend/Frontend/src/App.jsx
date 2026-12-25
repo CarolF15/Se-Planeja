@@ -146,6 +146,8 @@ function App() {
 
   // Controla a página selecionada no menu lateral.
   const [paginaAtiva, setPaginaAtiva] = useState('painel')
+  const paginaAtivaRef = useRef('painel')
+  const sessaoExerciciosRef = useRef(0)
 
   // Armazena as atividades cadastradas pela usuária.
   const [atividades, setAtividades] = useState([])
@@ -189,11 +191,27 @@ function App() {
   const [mensagemPlanejamentoIA, setMensagemPlanejamentoIA] = useState('')
   const planejamentoAtivoRef = useRef(false)
   const navegarPagina = proximaPagina => {
+    const saindoDosExercicios = paginaAtivaRef.current === 'exercicios' && proximaPagina !== 'exercicios'
+    if (saindoDosExercicios) {
+      sessaoExerciciosRef.current += 1
+      setTentativaExercicios(null)
+      setRespostasExercicios({})
+      setResultadoExercicios(null)
+      setErroExercicios('')
+      setCarregandoExercicios(false)
+      setEnviandoRespostasExercicios(false)
+      envioRespostasExerciciosRef.current = false
+      setFeedback(atual => (
+        atual?.mensagem === 'Respostas enviadas e corrigidas com sucesso!' ? null : atual
+      ))
+    }
+
     const planejamentoAtivo = telaAtual === 'dashboard' && proximaPagina === 'atividades'
     planejamentoAtivoRef.current = planejamentoAtivo
     if (!planejamentoAtivo) {
       setSugestoesPlanejamentoIA([])
     }
+    paginaAtivaRef.current = proximaPagina
     setPaginaAtiva(proximaPagina)
   }
 
@@ -236,11 +254,28 @@ function App() {
   // Armazena os estudos agendados no cronograma.
   const [cronograma, setCronograma] = useState([])
   const [sobrecargaCronograma, setSobrecargaCronograma] = useState(null)
+  const [tentativasHistorico, setTentativasHistorico] = useState(null)
 
   const [atividadeSelecionadaExercicios, setAtividadeSelecionadaExercicios] = useState('')
   const [tentativaExercicios, setTentativaExercicios] = useState(null)
+  const [respostasExercicios, setRespostasExercicios] = useState({})
+  const [resultadoExercicios, setResultadoExercicios] = useState(null)
   const [carregandoExercicios, setCarregandoExercicios] = useState(false)
+  const [enviandoRespostasExercicios, setEnviandoRespostasExercicios] = useState(false)
   const [erroExercicios, setErroExercicios] = useState('')
+  const envioRespostasExerciciosRef = useRef(false)
+  const resumoResultadoExerciciosRef = useRef(null)
+  const questoesRespondidasExercicios = tentativaExercicios?.questoes.filter(questao =>
+    ['A', 'B', 'C', 'D'].includes(respostasExercicios[questao.id])
+  ).length ?? 0
+
+  useEffect(() => {
+    if (!resultadoExercicios) return
+    resumoResultadoExerciciosRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    })
+  }, [resultadoExercicios])
 
   // Realiza as validações iniciais do cadastro.
   const cadastrarUsuario = async () => {
@@ -348,6 +383,7 @@ function App() {
 
       // Busca o cronograma da usuária.
       buscarCronograma(dados.token)
+      buscarTentativas(dados.token)
 
       // Atualiza a tela para o dashboard.
       setTelaAtual('dashboard')
@@ -404,6 +440,7 @@ function App() {
 
         // Busca o cronograma usando o token validado.
         buscarCronograma(token)
+        buscarTentativas(token)
 
         // Mantém a usuária autenticada no dashboard.
         setTelaAtual('dashboard')
@@ -418,6 +455,7 @@ function App() {
   const fazerLogout = () => {
     planejamentoAtivoRef.current = false
     setSugestoesPlanejamentoIA([])
+    setTentativasHistorico(null)
 
     // Remove o token de autenticação.
     localStorage.removeItem('token')
@@ -582,6 +620,7 @@ function App() {
   }
 
   const gerarExercicios = async () => {
+    const sessaoExercicios = sessaoExerciciosRef.current
     const atividadeId = Number(atividadeSelecionadaExercicios)
     const token = localStorage.getItem('token')
 
@@ -598,6 +637,8 @@ function App() {
     setCarregandoExercicios(true)
     setErroExercicios('')
     setTentativaExercicios(null)
+    setRespostasExercicios({})
+    setResultadoExercicios(null)
 
     try {
       const resposta = await fetch(
@@ -611,6 +652,7 @@ function App() {
       )
 
       const dados = await resposta.json()
+      if (sessaoExercicios !== sessaoExerciciosRef.current || paginaAtivaRef.current !== 'exercicios') return
 
       if (!resposta.ok) {
         setErroExercicios(dados.mensagem || 'Não foi possível gerar os exercícios.')
@@ -640,9 +682,95 @@ function App() {
       })
     } catch (erro) {
       console.error('Erro ao gerar exercícios:', erro)
-      setErroExercicios('Não foi possível conectar ao servidor.')
+      if (sessaoExercicios === sessaoExerciciosRef.current && paginaAtivaRef.current === 'exercicios') {
+        setErroExercicios('Não foi possível conectar ao servidor.')
+      }
     } finally {
-      setCarregandoExercicios(false)
+      if (sessaoExercicios === sessaoExerciciosRef.current) {
+        setCarregandoExercicios(false)
+      }
+    }
+  }
+
+  const enviarRespostasExercicios = async () => {
+    if (!tentativaExercicios || envioRespostasExerciciosRef.current) return
+    const sessaoExercicios = sessaoExerciciosRef.current
+
+    const questoes = tentativaExercicios.questoes
+    const todasRespondidas = questoes.length === 5 && questoes.every(
+      questao => ['A', 'B', 'C', 'D'].includes(respostasExercicios[questao.id])
+    )
+    if (!todasRespondidas) {
+      setErroExercicios('Selecione uma alternativa para cada questão antes de enviar.')
+      return
+    }
+
+    const token = localStorage.getItem('token')
+    if (!token) {
+      setErroExercicios('Sua sessão expirou. Faça login novamente.')
+      return
+    }
+
+    envioRespostasExerciciosRef.current = true
+    setEnviandoRespostasExercicios(true)
+    setErroExercicios('')
+    try {
+      const resposta = await fetch(
+        `http://localhost:3001/tentativas/${tentativaExercicios.tentativa_id}/responder`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            respostas: questoes.map(questao => ({
+              exercicio_id: Number(questao.id),
+              resposta: respostasExercicios[questao.id]
+            }))
+          })
+        }
+      )
+      const dados = await resposta.json()
+
+      if (sessaoExercicios !== sessaoExerciciosRef.current || paginaAtivaRef.current !== 'exercicios') {
+        if (resposta.ok) await buscarTentativas(token)
+        return
+      }
+
+      if (!resposta.ok) {
+        setErroExercicios(dados.mensagem || 'Não foi possível enviar as respostas.')
+        return
+      }
+
+      const resultadoValido = Number(dados.tentativa_id) === tentativaExercicios.tentativa_id &&
+        Array.isArray(dados.resultado) &&
+        dados.resultado.length === questoes.length &&
+        dados.resultado.every(item => (
+          Number.isInteger(Number(item.exercicio_id)) &&
+          typeof item.acertou === 'boolean' &&
+          ['A', 'B', 'C', 'D'].includes(item.resposta_correta) &&
+          typeof item.explicacao === 'string'
+        ))
+
+      if (!resultadoValido) {
+        setErroExercicios('O servidor retornou um resultado de correção inválido.')
+        return
+      }
+
+      setResultadoExercicios(dados)
+      mostrarFeedback('Respostas enviadas e corrigidas com sucesso!', 'sucesso')
+      await buscarTentativas(token)
+    } catch (erro) {
+      console.error('Erro ao enviar respostas dos exercícios:', erro)
+      if (sessaoExercicios === sessaoExerciciosRef.current && paginaAtivaRef.current === 'exercicios') {
+        setErroExercicios('Não foi possível conectar ao servidor para enviar as respostas.')
+      }
+    } finally {
+      if (sessaoExercicios === sessaoExerciciosRef.current) {
+        envioRespostasExerciciosRef.current = false
+        setEnviandoRespostasExercicios(false)
+      }
     }
   }
 
@@ -1521,6 +1649,28 @@ function App() {
     }
   }
 
+  const buscarTentativas = async token => {
+    try {
+      const resposta = await fetch('http://localhost:3001/tentativas', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
+      const dados = await resposta.json()
+
+      if (!resposta.ok || !Array.isArray(dados.tentativas)) {
+        console.error('Não foi possível consultar o histórico de práticas.')
+        return false
+      }
+
+      setTentativasHistorico(dados.tentativas.filter(tentativa => Boolean(tentativa.realizado_em)))
+      return true
+    } catch (erro) {
+      console.error('Erro ao consultar o histórico de práticas:', erro)
+      return false
+    }
+  }
+
   // Gera e salva um cronograma com base nas atividades e disponibilidade.
   const gerarCronograma = async () => {
     const token = localStorage.getItem('token')
@@ -1628,6 +1778,47 @@ function App() {
     (total, dia) => total + Number(dia.horas_disponiveis),
     0
   )
+  const disponibilidadeSemanalDashboard = [
+    { valor: 'segunda', nome: 'Seg' },
+    { valor: 'terca', nome: 'Ter' },
+    { valor: 'quarta', nome: 'Qua' },
+    { valor: 'quinta', nome: 'Qui' },
+    { valor: 'sexta', nome: 'Sex' },
+    { valor: 'sabado', nome: 'Sáb' },
+    { valor: 'domingo', nome: 'Dom' }
+  ].map(dia => ({
+    ...dia,
+    horas: Number(disponibilidade.find(item => item.dia_semana === dia.valor)?.horas_disponiveis ?? 0)
+  }))
+  const praticasConcluidas = tentativasHistorico || []
+  const ultimaPratica = praticasConcluidas[0] || null
+  const gruposPraticasPorMateria = [...praticasConcluidas]
+    .map(pratica => {
+      const pontuacaoValida = pratica.pontuacao !== null && pratica.pontuacao !== undefined &&
+        Number.isFinite(Number(pratica.pontuacao)) &&
+        Number(pratica.pontuacao) >= 0 && Number(pratica.pontuacao) <= 100
+      const totalQuestoesValido = Number.isInteger(Number(pratica.total_questoes)) && Number(pratica.total_questoes) > 0
+      const acertosValidos = Number.isInteger(Number(pratica.acertos)) &&
+        Number(pratica.acertos) >= 0 && Number(pratica.acertos) <= Number(pratica.total_questoes)
+      const percentualAcertos = pontuacaoValida && totalQuestoesValido && acertosValidos
+        ? Math.round(Number(pratica.pontuacao))
+        : null
+      const resultadoValido = percentualAcertos !== null &&
+        percentualAcertos === Math.round((Number(pratica.acertos) / Number(pratica.total_questoes)) * 100)
+
+      return {
+        ...pratica,
+        materiaGrupo: pratica.materia?.trim() || 'Sem matéria',
+        percentualAcertos: resultadoValido ? percentualAcertos : null
+      }
+    })
+    .sort((a, b) => new Date(b.realizado_em).getTime() - new Date(a.realizado_em).getTime())
+    .reduce((grupos, pratica) => {
+      const grupo = grupos.find(item => item.materia === pratica.materiaGrupo)
+      if (grupo) grupo.praticas.push(pratica)
+      else grupos.push({ materia: pratica.materiaGrupo, praticas: [pratica] })
+      return grupos
+    }, [])
 
   // Calcula o percentual de atividades concluídas.
   const progressoEstudos = atividades.length > 0
@@ -2121,16 +2312,25 @@ function App() {
             </article>
 
             <article className="card-resumo">
-              <span>Horas disponíveis</span>
-              <strong>{totalHorasDisponiveis}h</strong>
-              <p>Tempo disponível para estudar</p>
-            </article>
-
-            <article className="card-resumo">
               <span>Progresso dos estudos</span>
               <strong>{progressoEstudos}%</strong>
               <p>Seu desenvolvimento até aqui</p>
             </article>
+          </section>
+
+          <section className="disponibilidade-dashboard" aria-label="Disponibilidade semanal">
+            <div className="disponibilidade-dashboard-resumo">
+              <span>Tempo disponível nesta semana</span>
+              <strong>{totalHorasDisponiveis}h</strong>
+            </div>
+            <div className="disponibilidade-dashboard-dias">
+              {disponibilidadeSemanalDashboard.map(dia => (
+                <div className="disponibilidade-dashboard-dia" key={dia.valor}>
+                  <span>{dia.nome}</span>
+                  <strong>{formatarHorasMinutos(dia.horas)}</strong>
+                </div>
+              ))}
+            </div>
           </section>
 
           {/* AVISO DE PLANEJAMENTO */}
@@ -2148,7 +2348,7 @@ function App() {
           {/* PLANO DE HOJE E EVOLUÇÃO */}
 
           <section className="dashboard-secao">
-            <div className="area-planejamento">
+            <div className="area-planejamento dashboard-plano-destaque">
 
               {/* SEU PLANO DE HOJE */}
 
@@ -2224,83 +2424,48 @@ function App() {
                 )}
               </article>
 
-              {/* MINHA EVOLUÇÃO */}
-
-              <article className="card-planejamento evolucao">
-                <div className="secao-cabecalho">
-                  <h3>Minha evolução</h3>
-                  <p>Acompanhe seu ritmo de estudos.</p>
-                </div>
-
-                <div className="progresso-cabecalho">
-                  <span>Progresso geral</span>
-                  <strong>{progressoEstudos}%</strong>
-                </div>
-
-                <div className="barra-progresso">
-                  <div
-                    className="barra-progresso-preenchida"
-                    style={{ width: `${progressoEstudos}%` }}
-                  ></div>
-                </div>
-
-                <div className="resultado-exercicios">
-                  <span>Resultados dos exercícios</span>
-                  <strong>80%</strong>
-                  <p>de aproveitamento nas atividades realizadas</p>
-                </div>
-
-                <div className="mensagem-evolucao">
-                  Cada passo conta. Continue no seu ritmo!
-                </div>
-              </article>
             </div>
           </section>
 
-          {/* GRÁFICO SEMANAL */}
-
-          <section className="dashboard-secao card-semanal" id="progresso">
-            <div className="secao-cabecalho">
-              <h3>Seu ritmo durante a semana</h3>
-              <p>Visualize sua dedicação aos estudos.</p>
-            </div>
-
-            <div className="grafico-semanal">
-              <div className="dia-grafico">
-                <div className="barra-grafico segunda"></div>
-                <span>Seg</span>
+          <section className="dashboard-secao">
+            <article className="card-planejamento minhas-praticas">
+              <div className="secao-cabecalho">
+                <div>
+                  <h3>Minhas práticas</h3>
+                  <p>Um resumo do que você já estudou.</p>
+                </div>
+                <button type="button" className="botao-historico-praticas" onClick={() => navegarPagina('progresso')}>
+                  Ver histórico completo
+                </button>
               </div>
 
-              <div className="dia-grafico">
-                <div className="barra-grafico terca"></div>
-                <span>Ter</span>
-              </div>
-
-              <div className="dia-grafico">
-                <div className="barra-grafico quarta"></div>
-                <span>Qua</span>
-              </div>
-
-              <div className="dia-grafico">
-                <div className="barra-grafico quinta"></div>
-                <span>Qui</span>
-              </div>
-
-              <div className="dia-grafico">
-                <div className="barra-grafico sexta"></div>
-                <span>Sex</span>
-              </div>
-
-              <div className="dia-grafico">
-                <div className="barra-grafico sabado"></div>
-                <span>Sáb</span>
-              </div>
-
-              <div className="dia-grafico">
-                <div className="barra-grafico domingo"></div>
-                <span>Dom</span>
-              </div>
-            </div>
+              {tentativasHistorico === null ? (
+                <p className="mensagem-praticas-vazias">Seu resumo de práticas será exibido aqui.</p>
+              ) : praticasConcluidas.length > 0 ? (
+                <div className="resumo-praticas-concluidas">
+                  <div className="quantidade-praticas">
+                    <strong>{praticasConcluidas.length}</strong>
+                    <span>práticas concluídas</span>
+                  </div>
+                  <div className="ultima-pratica">
+                    <span>Última atividade praticada</span>
+                    <strong>{ultimaPratica.atividade || 'Atividade sem título'}</strong>
+                    {ultimaPratica.materia && <span>{ultimaPratica.materia}</span>}
+                    <time dateTime={ultimaPratica.realizado_em}>
+                      {new Intl.DateTimeFormat('pt-BR', {
+                        timeZone: 'America/Sao_Paulo',
+                        dateStyle: 'long',
+                        timeStyle: 'short'
+                      }).format(new Date(ultimaPratica.realizado_em))}
+                    </time>
+                  </div>
+                </div>
+              ) : (
+                <p className="mensagem-praticas-vazias">
+                  Suas práticas concluídas aparecerão aqui. Cada estudo conta no seu ritmo.
+                </p>
+              )}
+            </article>
           </section>
 
             </>
@@ -3134,6 +3299,8 @@ function App() {
                   onChange={evento => {
                     setAtividadeSelecionadaExercicios(evento.target.value)
                     setTentativaExercicios(null)
+                    setRespostasExercicios({})
+                    setResultadoExercicios(null)
                     setErroExercicios('')
                   }}
                 >
@@ -3160,25 +3327,167 @@ function App() {
               {erroExercicios && <p role="alert">{erroExercicios}</p>}
 
               {tentativaExercicios && (
-                <div className="lista-materias">
-                  {tentativaExercicios.questoes.map((questao, indice) => (
-                    <article className="card-atividade" key={questao.id}>
-                      <div className="card-atividade-cabecalho">
-                        <h3>Questão {indice + 1}</h3>
-                      </div>
+                <div className="exercicios-tentativa">
+                  <div className="progresso-respostas-exercicios" aria-live="polite">
+                    <div className="progresso-respostas-cabecalho">
+                      <strong>
+                        {questoesRespondidasExercicios} de {tentativaExercicios.questoes.length} questões respondidas
+                      </strong>
+                      <span>Escolha uma alternativa em cada questão</span>
+                    </div>
+                    <div
+                      className="trilho-progresso-respostas"
+                      role="progressbar"
+                      aria-label="Questões respondidas"
+                      aria-valuemin={0}
+                      aria-valuemax={tentativaExercicios.questoes.length}
+                      aria-valuenow={questoesRespondidasExercicios}
+                    >
+                      <span
+                        style={{
+                          width: `${(questoesRespondidasExercicios / tentativaExercicios.questoes.length) * 100}%`
+                        }}
+                      />
+                    </div>
+                  </div>
 
-                      <p>{questao.enunciado}</p>
+                  {resultadoExercicios && (
+                    <section
+                      ref={resumoResultadoExerciciosRef}
+                      className="resultado-tentativa-exercicios"
+                      aria-live="polite"
+                      style={{ scrollMarginTop: '20px' }}
+                    >
+                      <h3>Resultado da tentativa</h3>
+                      <p>
+                        <strong>{resultadoExercicios.pontuacao} / 100 pontos</strong>
+                        {' • '}{resultadoExercicios.acertos} de {resultadoExercicios.total_questoes} acertos
+                      </p>
+                    </section>
+                  )}
 
-                      <div>
-                        {['A', 'B', 'C', 'D'].map(opcao => (
-                          <p key={opcao}>
-                            <strong>{opcao})</strong> {questao.alternativas[opcao]}
-                          </p>
+                  <div className="lista-materias">
+                    {tentativaExercicios.questoes.map((questao, indice) => {
+                      const resultadoQuestao = resultadoExercicios?.resultado.find(
+                        item => Number(item.exercicio_id) === Number(questao.id)
+                      )
+
+                      return (
+                        <article className="card-atividade cartao-questao-exercicio" key={questao.id}>
+                          <div className="card-atividade-cabecalho">
+                            <h3>Questão {indice + 1}</h3>
+                            <span className={`estado-questao-exercicio ${respostasExercicios[questao.id] ? 'respondida' : ''}`}>
+                              {respostasExercicios[questao.id] ? 'Respondida' : 'Pendente'}
+                            </span>
+                          </div>
+
+                          <p className="enunciado-questao-exercicio">{questao.enunciado}</p>
+
+                          <fieldset className="opcoes-resposta-exercicio" disabled={Boolean(resultadoExercicios) || enviandoRespostasExercicios}>
+                            <legend>Escolha uma alternativa</legend>
+                            {['A', 'B', 'C', 'D'].map(opcao => (
+                              <label
+                                className={`opcao-resposta-exercicio ${respostasExercicios[questao.id] === opcao ? 'selecionada' : ''}`}
+                                key={opcao}
+                              >
+                                <input
+                                  type="radio"
+                                  name={`resposta-questao-${questao.id}`}
+                                  value={opcao}
+                                  checked={respostasExercicios[questao.id] === opcao}
+                                  disabled={Boolean(resultadoExercicios) || enviandoRespostasExercicios}
+                                  onChange={() => {
+                                    setRespostasExercicios(atuais => ({ ...atuais, [questao.id]: opcao }))
+                                    setErroExercicios('')
+                                  }}
+                                />
+                                <span className="marcador-opcao-exercicio" aria-hidden="true">{opcao}</span>
+                                <span>{questao.alternativas[opcao]}</span>
+                              </label>
+                            ))}
+                          </fieldset>
+
+                          {resultadoQuestao && (
+                            <div className={`correcao-questao-exercicio ${resultadoQuestao.acertou ? 'resposta-correta' : 'resposta-incorreta'}`}>
+                              <strong>{resultadoQuestao.acertou ? 'Resposta correta' : 'Resposta incorreta'}</strong>
+                              <p>Sua resposta: {resultadoQuestao.resposta_selecionada} • Correta: {resultadoQuestao.resposta_correta}</p>
+                              <p>{resultadoQuestao.explicacao}</p>
+                            </div>
+                          )}
+                        </article>
+                      )
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="botao-enviar-respostas-exercicio"
+                    disabled={
+                      enviandoRespostasExercicios ||
+                      Boolean(resultadoExercicios) ||
+                      tentativaExercicios.questoes.length !== 5 ||
+                      !tentativaExercicios.questoes.every(questao => ['A', 'B', 'C', 'D'].includes(respostasExercicios[questao.id]))
+                    }
+                    onClick={enviarRespostasExercicios}
+                  >
+                    {enviandoRespostasExercicios ? 'Enviando respostas...' : 'Enviar respostas'}
+                  </button>
+                </div>
+              )}
+            </section>
+          )}
+
+          {paginaAtiva === 'progresso' && (
+            <section className="dashboard-secao secao-historico-praticas" id="progresso">
+              <div className="secao-cabecalho">
+                <div>
+                  <h3>Histórico de práticas</h3>
+                  <p>Suas atividades de estudo concluídas.</p>
+                </div>
+              </div>
+
+              {tentativasHistorico === null ? (
+                <p className="mensagem-praticas-vazias">Seu histórico será exibido aqui.</p>
+              ) : gruposPraticasPorMateria.length > 0 ? (
+                <div className="lista-grupos-historico-praticas">
+                  {gruposPraticasPorMateria.map((grupo, indiceGrupo) => (
+                    <section className="grupo-historico-materia" key={grupo.materia} aria-labelledby={`titulo-materia-historico-${indiceGrupo}`}>
+                      <h4 id={`titulo-materia-historico-${indiceGrupo}`}>{grupo.materia}</h4>
+                      <div className="lista-historico-praticas">
+                        {grupo.praticas.map(pratica => (
+                          <article className="item-historico-pratica" key={pratica.id}>
+                            <div className="identificacao-historico-pratica">
+                              <h5>{pratica.atividade || 'Atividade sem título'}</h5>
+                            </div>
+                            <div className="detalhes-historico-pratica">
+                              <span
+                                className="resultado-historico-pratica"
+                                aria-label={pratica.percentualAcertos === null
+                                  ? 'Sem resultado'
+                                  : `${pratica.percentualAcertos}% de acertos`}
+                              >
+                                {pratica.percentualAcertos === null
+                                  ? 'Sem resultado'
+                                  : `${pratica.percentualAcertos}%`}
+                              </span>
+                              <time dateTime={pratica.realizado_em}>
+                                {new Intl.DateTimeFormat('pt-BR', {
+                                  timeZone: 'America/Sao_Paulo',
+                                  dateStyle: 'long',
+                                  timeStyle: 'short'
+                                }).format(new Date(pratica.realizado_em))}
+                              </time>
+                            </div>
+                          </article>
                         ))}
                       </div>
-                    </article>
+                    </section>
                   ))}
                 </div>
+              ) : (
+                <p className="mensagem-praticas-vazias">
+                  Ainda não há práticas concluídas no seu histórico. Quando concluir uma atividade, ela aparecerá aqui.
+                </p>
               )}
             </section>
           )}
