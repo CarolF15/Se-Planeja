@@ -28,7 +28,9 @@ async function gerarQuestoes(materia, conteudo) {
     const prompt = `
         Você é um assistente de estudos do sistema Se Planeja.
 
-        Crie exatamente 5 questões de múltipla escolha para uma estudante.
+        Crie exatamente 5 questões de múltipla escolha para uma estudante,
+        considerando qualquer área de conhecimento indicada na matéria e no conteúdo.
+        Não presuma que o tema pertence à tecnologia ou a uma área específica.
 
         Matéria: ${materia}
         Conteúdo: ${conteudo}
@@ -109,6 +111,8 @@ async function gerarConteudoEstudo(
         Você é um assistente de estudos do sistema Se Planeja.
 
         Sugira um roteiro de conteúdo para uma atividade de estudo, em português.
+        Adapte a sugestão à matéria informada, que pode pertencer a qualquer área
+        de conhecimento; não presuma que se trata de tecnologia ou programação.
         Use tópicos em sequência lógica e inclua explicações breves para cada tópico.
         Considere o tempo disponível e a dificuldade para manter o roteiro realista,
         priorizando os fundamentos e evitando sugerir conteúdo excessivo.
@@ -220,6 +224,8 @@ async function gerarAtividadesSugeridas({
         Você é um assistente de estudos do sistema Se Planeja.
 
         Gere exatamente quatro sugestões de atividades independentes para a estudante.
+        A matéria pode pertencer a qualquer área de conhecimento; baseie as sugestões
+        no contexto informado e não presuma que se trata de tecnologia ou programação.
         As atividades devem ter títulos distintos e cobrir etapas ou tópicos diferentes,
         em uma sequência de aprendizado adequada ao nível informado. Cada conteúdo deve
         detalhar os assuntos a estudar, sem prometer domínio completo. Considere o objetivo

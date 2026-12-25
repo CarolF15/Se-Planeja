@@ -400,9 +400,8 @@ function App() {
     // Recupera o token salvo no navegador.
     const token = localStorage.getItem('token')
 
-    // Se não existir token, não permite acessar o dashboard.
+    // Sem token, mantém a página inicial pública.
     if (!token) {
-      setTelaAtual('acesso')
       return
     }
 
@@ -414,13 +413,13 @@ function App() {
         }
       })
 
-      // Se o token for inválido ou estiver expirado,
-      // remove os dados salvos e volta para o login.
+      // Se o token for inválido ou estiver expirado, remove a sessão
+      // e mantém a página inicial pública.
       if (!resposta.ok) {
         // Remove os dados quando o token não for válido.
         localStorage.removeItem('token')
         localStorage.removeItem('usuario')
-        setTelaAtual('acesso')
+        setTelaAtual('inicio')
       } else {
         // Recupera os dados da usuária salvos no navegador.
         const usuarioSalvo = localStorage.getItem('usuario')
@@ -2037,7 +2036,7 @@ function App() {
 
         <img
           src={bannerSePlaneja}
-          alt="Se Planeja — Seu futuro na tecnologia começa com você."
+          alt="Sua jornada de aprendizagem começa aqui. Seu caminho, seu ritmo, suas conquistas."
           className="imagem-banner"
         />
 
@@ -2064,16 +2063,15 @@ function App() {
             </p>
 
             <p>
-              A Se Planeja é um sistema de organização de estudos
-              desenvolvido para mulheres que desejam ingressar ou
-              estão em transição de carreira para a área de tecnologia.
+              A Se Planeja é um sistema de organização de estudos para
+              mulheres adultas que querem aprender, avançar em seus objetivos
+              e acompanhar sua evolução, em qualquer área do conhecimento.
             </p>
 
             <p>
-              Sabemos que começar nessa jornada pode ser desafiador.
-              São muitas tecnologias para conhecer, cursos para
-              acompanhar, conteúdos para estudar e, muitas vezes,
-              pouco tempo disponível para conciliar tudo isso com a rotina.
+              Psicologia, idiomas, faculdade, concursos, tecnologia, cursos
+              livres e outras áreas: cada jornada de aprendizagem tem seus
+              próprios conteúdos, objetivos e desafios para conciliar com a rotina.
             </p>
 
             <p>
@@ -2534,7 +2532,7 @@ function App() {
                   type="text"
                   value={nomeMateria}
                   onChange={(evento) => setNomeMateria(evento.target.value)}
-                  placeholder="Ex.: JavaScript, Lógica de programação..."
+                  placeholder="Ex.: Psicologia, inglês, tecnologia, gestão..."
                   maxLength={100}
                   required
                 />
@@ -2545,7 +2543,7 @@ function App() {
                   id="objetivo-materia"
                   value={objetivoMateria}
                   onChange={(evento) => setObjetivoMateria(evento.target.value)}
-                  placeholder="Ex.: Aprender JavaScript para desenvolver aplicações web."
+                  placeholder="Ex.: Aprender conversação em inglês para viagens."
                   maxLength={200}
                 />
 
@@ -2853,7 +2851,7 @@ function App() {
                       value={objetivoAprendizadoIA}
                       onChange={evento => setObjetivoAprendizadoIA(evento.target.value)}
                       maxLength={200}
-                      placeholder="Ex.: compreender funções assíncronas em JavaScript."
+                      placeholder="Ex.: revisar teorias da personalidade para uma prova."
                     />
                     <span className="ajuda-planejamento-ia">
                       O objetivo é opcional e pode ser deixado em branco.
@@ -3082,9 +3080,15 @@ function App() {
                       const materiaRelacionada = materias.find(
                         materia => Number(materia.id) === Number(atividade.materia_id)
                       )
-                      const atividadeConcluida = atividade.status === 'concluida'
-                      const statusAtividadeClasse = atividadeConcluida ? 'concluida' : 'pendente'
-                      const statusAtividadeTexto = atividadeConcluida ? 'Concluída' : 'Pendente'
+                      const statusAtividade = ['pendente', 'em andamento', 'concluida'].includes(atividade.status)
+                        ? atividade.status
+                        : 'pendente'
+                      const statusAtividadeClasse = statusAtividade.replace(' ', '-')
+                      const statusAtividadeTexto = {
+                        pendente: 'Pendente',
+                        'em andamento': 'Em andamento',
+                        concluida: 'Conclu\u00edda'
+                      }[statusAtividade]
 
                       return (
                         <article className="card-atividade" key={atividade.id}>

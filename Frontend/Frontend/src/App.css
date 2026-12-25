@@ -2920,6 +2920,12 @@
   color: var(--verde-texto);
 }
 
+.status-atividade-em-andamento {
+  border-color: var(--roxo-claro);
+  background-color: var(--roxo-claro);
+  color: var(--roxo-texto);
+}
+
 @media (max-width: 420px) {
   .acoes-plano-hoje {
     flex-basis: 112px;

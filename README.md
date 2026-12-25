@@ -6,9 +6,9 @@
 
 ## 💡 Sobre o Projeto
 
-A Se Planeja é um sistema de organização de estudos desenvolvido com foco em mulheres adultas que desejam ingressar ou estão em transição de carreira para a área de tecnologia.
+A Se Planeja é um sistema de organização de estudos para mulheres adultas que desejam aprender novos conteúdos e acompanhar sua evolução, independentemente da área de conhecimento. Psicologia, inglês, tecnologia, gestão, concursos e faculdade são alguns exemplos de jornadas que podem ser organizadas na plataforma.
 
-O projeto surgiu a partir de uma experiência comum durante a transição de carreira: a dificuldade de organizar os estudos diante da grande quantidade de cursos, conteúdos e tecnologias disponíveis.
+O projeto surgiu da necessidade de organizar os estudos diante da grande quantidade de cursos, conteúdos e objetivos de aprendizagem, conciliando-os com a rotina.
 
 A proposta é desenvolver uma ferramenta que ajude mulheres a planejarem sua rotina de aprendizagem, definirem prioridades e acompanharem seu desenvolvimento, considerando suas próprias necessidades e disponibilidade.
 
@@ -16,7 +16,7 @@ A proposta é desenvolver uma ferramenta que ajude mulheres a planejarem sua rot
 
 ## 🎯 Problema Identificado
 
-Mulheres em transição de carreira para a tecnologia enfrentam dificuldades para organizar e priorizar os estudos diante da grande quantidade de conteúdos disponíveis, o que pode gerar sobrecarga, insegurança e desânimo.
+Mulheres adultas que estudam diferentes assuntos enfrentam o desafio de organizar e priorizar os estudos diante da grande quantidade de conteúdos e responsabilidades, o que pode gerar sobrecarga, insegurança e desânimo.
 
 Entre os principais desafios estão:
 
@@ -76,11 +76,11 @@ A proposta é ajudar cada mulher a construir uma jornada de aprendizagem mais or
 
 ## 🌱 Objetivo do Projeto
 
-A Se Planeja nasceu da percepção de que iniciar uma transição de carreira exige mais do que acesso a cursos e conteúdos: também é necessário ter organização, planejamento e clareza sobre os próximos passos.
+A Se Planeja nasceu da percepção de que aprender qualquer novo conteúdo exige mais do que acesso a cursos e materiais: também é necessário ter organização, planejamento e clareza sobre os próximos passos.
 
-O objetivo é desenvolver uma ferramenta que contribua para tornar essa jornada mais estruturada e possível, auxiliando mulheres a transformarem seus objetivos profissionais em pequenas etapas de aprendizagem.
+O objetivo é oferecer uma ferramenta que torne diferentes jornadas de aprendizagem mais estruturadas e possíveis, ajudando mulheres a transformarem seus objetivos em pequenas etapas de estudo.
 
-Mais do que organizar tarefas, a proposta é ajudar cada estudante a reconhecer seu progresso e continuar avançando em sua trajetória na tecnologia.
+Mais do que organizar tarefas, a proposta é ajudar cada estudante a reconhecer seu progresso e continuar avançando na área de conhecimento que escolheu.
 
 ---
 

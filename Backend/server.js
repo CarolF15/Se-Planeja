@@ -703,6 +703,8 @@ app.get('/atividades', autenticarToken, async (req, res) => {
 
 // Atualiza uma atividade.
 app.put('/atividades/:id', autenticarToken, async (req, res) => {
+    let conexao;
+
     try {
         const id = Number(req.params.id);
 
@@ -762,7 +764,48 @@ app.put('/atividades/:id', autenticarToken, async (req, res) => {
             });
         }
 
-        const resultado = await pool.query(
+        conexao = await pool.connect();
+        await conexao.query('BEGIN');
+
+        const atividadeEncontrada = await conexao.query(
+            `SELECT atividades.id
+             FROM atividades
+             INNER JOIN materias ON atividades.materia_id = materias.id
+             WHERE atividades.id = $1
+               AND materias.usuario_id = $2
+               AND atividades.arquivada_em IS NULL
+             FOR UPDATE OF atividades`,
+            [id, req.usuario.id]
+        );
+
+        if (atividadeEncontrada.rows.length === 0) {
+            await conexao.query('ROLLBACK');
+            return res.status(404).send({
+                mensagem: 'Atividade nÃ£o encontrada.'
+            });
+        }
+
+        const resumoOcorrencias = await conexao.query(
+            `SELECT
+                COUNT(*)::INTEGER AS total,
+                COUNT(*) FILTER (WHERE concluida IS TRUE)::INTEGER AS concluidas,
+                COUNT(*) FILTER (WHERE concluida IS NOT TRUE)::INTEGER AS abertas
+             FROM cronograma
+             WHERE atividade_id = $1`,
+            [id]
+        );
+        const totalOcorrencias = Number(resumoOcorrencias.rows[0].total);
+        const ocorrenciasConcluidas = Number(resumoOcorrencias.rows[0].concluidas);
+        const ocorrenciasAbertas = Number(resumoOcorrencias.rows[0].abertas);
+        const statusFinal = totalOcorrencias === 0
+            ? status
+            : ocorrenciasAbertas === 0
+                ? 'concluida'
+                : ocorrenciasConcluidas > 0
+                    ? 'em andamento'
+                    : 'pendente';
+
+        const resultado = await conexao.query(
             `UPDATE atividades
              SET titulo = $1,
                  materia_id = $2,
@@ -786,17 +829,20 @@ app.put('/atividades/:id', autenticarToken, async (req, res) => {
                 prazo || null,
                 dificuldade,
                 tempo_estimado,
-                status,
+                statusFinal,
                 id,
                 req.usuario.id
             ]
         );
 
         if (resultado.rows.length === 0) {
+            await conexao.query('ROLLBACK');
             return res.status(404).send({
                 mensagem: 'Atividade não encontrada.'
             });
         }
+
+        await conexao.query('COMMIT');
 
         res.status(200).send({
             mensagem: 'Atividade atualizada com sucesso!',
@@ -804,11 +850,20 @@ app.put('/atividades/:id', autenticarToken, async (req, res) => {
         });
 
     } catch (erro) {
+        if (conexao) {
+            try {
+                await conexao.query('ROLLBACK');
+            } catch (erroRollback) {
+                console.error('Erro ao desfazer atualizaÃ§Ã£o da atividade:', erroRollback);
+            }
+        }
         console.error('Erro ao atualizar atividade:', erro);
 
         res.status(500).send({
             mensagem: 'Erro ao atualizar atividade.'
         });
+    } finally {
+        conexao?.release();
     }
 });
 
@@ -1192,6 +1247,7 @@ app.patch('/cronograma/:id/concluir', autenticarToken, async (req, res) => {
             const resumoOcorrencias = await conexao.query(
                 `SELECT
                     COUNT(*)::INTEGER AS total,
+                    COUNT(*) FILTER (WHERE concluida IS TRUE)::INTEGER AS concluidas,
                     COUNT(*) FILTER (WHERE concluida IS NOT TRUE)::INTEGER AS abertas
                  FROM cronograma
                  WHERE atividade_id = $1`,
@@ -1199,11 +1255,11 @@ app.patch('/cronograma/:id/concluir', autenticarToken, async (req, res) => {
             );
 
             const totalOcorrencias = Number(resumoOcorrencias.rows[0].total);
+            const ocorrenciasConcluidas = Number(resumoOcorrencias.rows[0].concluidas);
             const ocorrenciasAbertas = Number(resumoOcorrencias.rows[0].abertas);
             const statusGlobal = totalOcorrencias > 0 && ocorrenciasAbertas === 0
                 ? 'concluida'
-                : statusSolicitado === 'em andamento' ||
-                    estudoEncontrado.rows[0].status_atividade === 'em andamento'
+                : ocorrenciasConcluidas > 0
                     ? 'em andamento'
                     : 'pendente';
 
