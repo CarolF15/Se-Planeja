@@ -1,5 +1,14 @@
 # Manual de uso — Se Planeja
 
+## Como receber orientação dentro do aplicativo
+
+No menu lateral do ambiente autenticado, existem duas opções:
+
+- **Como usar:** inicia um tour guiado que percorre as áreas do sistema, destaca o item de navegação correspondente e explica para que serve cada seção. É possível avançar, voltar ou pular. O tour pode ser aberto novamente sempre que necessário.
+- **Manual do usuário:** abre uma página de consulta dentro do próprio aplicativo, com orientações organizadas por funcionalidade.
+
+O botão **Como usar esta área**, no cabeçalho, abre a explicação da seção que está sendo utilizada.
+
 ## 1. O que é o Se Planeja
 
 O Se Planeja é um sistema de organização de estudos voltado a mulheres adultas que desejam aprender novos assuntos e conciliar os estudos com sua rotina. A plataforma reúne planejamento, materiais de aprendizagem, práticas e acompanhamento da evolução.
