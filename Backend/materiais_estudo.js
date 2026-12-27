@@ -20,6 +20,7 @@ async function gerarMaterialEstudo({
     if (!chave) throw new Error('A chave GROQ_API_KEY não está configurada.');
 
     const prompt = `
+Responda exclusivamente com JSON válido, sem markdown.
 Você é uma professora e designer instrucional do Se Planeja.
 Crie um material didático em português, claro, correto e adequado ao nível informado.
 A matéria pode ser de qualquer área. Ensine somente os assuntos descritos no conteúdo da atividade.
@@ -58,17 +59,26 @@ Inclua de 3 a 6 objetivos, 2 a 4 exemplos e 2 a 5 referências.
             body: JSON.stringify({
                 model: MODELO_GROQ,
                 messages: [
-                    { role: 'system', content: 'Responda exclusivamente com JSON válido. Não inclua markdown.' },
                     { role: 'user', content: prompt }
                 ],
                 response_format: { type: 'json_object' },
+                reasoning_effort: 'low',
+                reasoning_format: 'hidden',
                 temperature: 0.4
             }),
             signal: controller.signal
         });
 
         if (!resposta.ok) {
-            const erro = new Error(`A API Groq respondeu com HTTP ${resposta.status}.`);
+            const corpoErro = await resposta.text();
+            let detalhe = corpoErro;
+            try {
+                const erroJson = JSON.parse(corpoErro);
+                detalhe = erroJson?.error?.message || erroJson?.message || corpoErro;
+            } catch {
+                // Mantém o texto original quando a API não retorna JSON.
+            }
+            const erro = new Error(`A API Groq respondeu com HTTP ${resposta.status}: ${detalhe || 'sem detalhes'}`);
             erro.status = resposta.status;
             throw erro;
         }
