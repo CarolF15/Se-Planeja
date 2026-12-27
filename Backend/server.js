@@ -57,6 +57,128 @@ app.get('/', (req, res) => {
 
 
 // ==========================================
+// ROTAS DE USUÁRIAS E LOGIN
+// ==========================================
+
+// Cadastra uma usuária.
+app.post('/usuarios', async (req, res) => {
+    try {
+        const { nome, email, senha } = req.body;
+
+        if (
+            typeof nome !== 'string' || !nome.trim() ||
+            typeof email !== 'string' || !email.trim() ||
+            typeof senha !== 'string' || !senha
+        ) {
+            return res.status(400).send({
+                mensagem: 'Preencha todos os campos corretamente.'
+            });
+        }
+
+        const emailNormalizado = email.trim().toLowerCase();
+
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNormalizado)) {
+            return res.status(400).send({
+                mensagem: 'Informe um e-mail válido.'
+            });
+        }
+
+        const usuarioExistente = await pool.query(
+            'SELECT id FROM usuarios WHERE email = $1',
+            [emailNormalizado]
+        );
+
+        if (usuarioExistente.rows.length > 0) {
+            return res.status(409).send({
+                mensagem: 'Este e-mail já está cadastrado.'
+            });
+        }
+
+        const senhaHash = await bcrypt.hash(senha, 10);
+
+        const resultado = await pool.query(
+            `INSERT INTO usuarios (nome, email, senha)
+             VALUES ($1, $2, $3)
+             RETURNING id, nome, email`,
+            [nome.trim(), emailNormalizado, senhaHash]
+        );
+
+        res.status(201).send({
+            mensagem: 'Usuária cadastrada com sucesso!',
+            usuario: resultado.rows[0]
+        });
+
+    } catch (erro) {
+        console.error('Erro ao cadastrar usuária:', erro);
+
+        res.status(500).send({
+            mensagem: 'Erro interno ao realizar o cadastro.'
+        });
+    }
+});
+
+
+// Realiza login.
+app.post('/login', async (req, res) => {
+    try {
+        const { email, senha } = req.body;
+
+        if (
+            typeof email !== 'string' || !email.trim() ||
+            typeof senha !== 'string' || !senha
+        ) {
+            return res.status(400).send({
+                mensagem: 'Informe o e-mail e a senha.'
+            });
+        }
+
+        const resultado = await pool.query(
+            'SELECT * FROM usuarios WHERE email = $1',
+            [email.trim().toLowerCase()]
+        );
+
+        if (resultado.rows.length === 0) {
+            return res.status(401).send({
+                mensagem: 'E-mail ou senha incorretos.'
+            });
+        }
+
+        const usuario = resultado.rows[0];
+
+        const senhaValida = await bcrypt.compare(senha, usuario.senha);
+
+        if (!senhaValida) {
+            return res.status(401).send({
+                mensagem: 'E-mail ou senha incorretos.'
+            });
+        }
+
+        const token = jwt.sign(
+            { id: usuario.id },
+            process.env.JWT_SECRET,
+            { expiresIn: '2h' }
+        );
+
+        res.status(200).send({
+            mensagem: 'Login realizado com sucesso!',
+            token: token,
+            usuario: {
+                id: usuario.id,
+                nome: usuario.nome,
+                email: usuario.email
+            }
+        });
+
+    } catch (erro) {
+        console.error('Erro ao realizar login:', erro);
+
+        res.status(500).send({
+            mensagem: 'Erro interno ao realizar login.'
+        });
+    }
+});
+
+// ==========================================
 // ROTA DE PERFIL
 // ==========================================
 
