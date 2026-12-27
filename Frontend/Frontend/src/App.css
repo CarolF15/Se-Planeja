@@ -3081,3 +3081,15 @@
     grid-column: auto;
   }
 }
+
+/* Horários de disponibilidade */
+.disponibilidade-dias { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.disponibilidade-dia { align-items: stretch; gap: 10px; padding: 14px; }
+.intervalo-disponibilidade { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--borda); }
+.intervalo-disponibilidade label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; flex: 1; min-width: 90px; }
+.intervalo-disponibilidade input { width: 100%; min-width: 0; box-sizing: border-box; padding: 7px 4px; border: 1px solid var(--borda); border-radius: 7px; background: var(--creme); color: var(--grafite); font: inherit; }
+.adicionar-intervalo, .remover-intervalo { cursor: pointer; border: 1px solid var(--borda); border-radius: 7px; padding: 7px 10px; font: inherit; background: white; color: var(--roxo); }
+.remover-intervalo { font-size: 12px; }
+.total-dia-disponibilidade { color: var(--texto-secundario); font-size: 12px; }
+.adicionar-intervalo:focus-visible, .remover-intervalo:focus-visible, .intervalo-disponibilidade input:focus-visible { outline: 2px solid var(--roxo); outline-offset: 2px; }
+@media (max-width: 600px) { .disponibilidade-dias { grid-template-columns: 1fr; } }

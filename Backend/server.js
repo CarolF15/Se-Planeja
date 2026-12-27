@@ -943,8 +943,14 @@ const diasValidos = [
 
 // Cadastra disponibilidade.
 app.post('/disponibilidade', autenticarToken, async (req, res) => {
+    const client = await pool.connect();
+
     try {
-        const { dia_semana, horas_disponiveis } = req.body;
+        const {
+            dia_semana,
+            horas_disponiveis,
+            intervalos
+        } = req.body;
 
         if (!diasValidos.includes(dia_semana)) {
             return res.status(400).send({
@@ -952,31 +958,114 @@ app.post('/disponibilidade', autenticarToken, async (req, res) => {
             });
         }
 
+        let totalHoras = horas_disponiveis;
+
+        // Caso a usuária informe horários específicos.
+        if (intervalos !== undefined) {
+            if (!Array.isArray(intervalos)) {
+                return res.status(400).send({
+                    mensagem: 'Intervalos inválidos.'
+                });
+            }
+
+            const horarios = [];
+            let totalMinutos = 0;
+
+            const horarioValido = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+            for (const intervalo of intervalos) {
+                const inicio = intervalo?.hora_inicio;
+                const fim = intervalo?.hora_fim;
+
+                if (
+                    typeof inicio !== 'string' ||
+                    typeof fim !== 'string' ||
+                    !horarioValido.test(inicio) ||
+                    !horarioValido.test(fim)
+                ) {
+                    return res.status(400).send({
+                        mensagem: 'Informe horários no formato HH:MM.'
+                    });
+                }
+
+                const [hInicio, mInicio] = inicio.split(':').map(Number);
+                const [hFim, mFim] = fim.split(':').map(Number);
+
+                const inicioMin = hInicio * 60 + mInicio;
+                const fimMin = hFim * 60 + mFim;
+
+                if (fimMin <= inicioMin) {
+                    return res.status(400).send({
+                        mensagem: 'O horário final deve ser após o inicial.'
+                    });
+                }
+
+                horarios.push({ inicioMin, fimMin });
+                totalMinutos += fimMin - inicioMin;
+            }
+
+            horarios.sort((a, b) => a.inicioMin - b.inicioMin);
+
+            for (let i = 1; i < horarios.length; i++) {
+                if (horarios[i].inicioMin < horarios[i - 1].fimMin) {
+                    return res.status(400).send({
+                        mensagem: 'Existem horários sobrepostos.'
+                    });
+                }
+            }
+
+            totalHoras = Number((totalMinutos / 60).toFixed(2));
+        }
+
+        // Mantém a validação da disponibilidade antiga.
         if (
-            typeof horas_disponiveis !== 'number' ||
-            !Number.isFinite(horas_disponiveis) ||
-            horas_disponiveis < 0 ||
-            horas_disponiveis > 24
+            typeof totalHoras !== 'number' ||
+            !Number.isFinite(totalHoras) ||
+            totalHoras < 0 ||
+            totalHoras > 24
         ) {
             return res.status(400).send({
                 mensagem: 'Informe uma quantidade de horas entre 0 e 24.'
             });
         }
 
-        const resultado = await pool.query(
+        await client.query('BEGIN');
+
+        const resultado = await client.query(
             `INSERT INTO disponibilidade
             (usuario_id, dia_semana, horas_disponiveis)
             VALUES ($1, $2, $3)
             RETURNING *`,
-            [req.usuario.id, dia_semana, horas_disponiveis]
+            [req.usuario.id, dia_semana, totalHoras]
         );
+
+        const disponibilidade = resultado.rows[0];
+
+        if (Array.isArray(intervalos)) {
+            for (const intervalo of intervalos) {
+                await client.query(
+                    `INSERT INTO intervalos_disponibilidade
+                    (disponibilidade_id, hora_inicio, hora_fim)
+                    VALUES ($1, $2, $3)`,
+                    [
+                        disponibilidade.id,
+                        intervalo.hora_inicio,
+                        intervalo.hora_fim
+                    ]
+                );
+            }
+        }
+
+        await client.query('COMMIT');
 
         res.status(201).send({
             mensagem: 'Disponibilidade cadastrada com sucesso!',
-            disponibilidade: resultado.rows[0]
+            disponibilidade
         });
 
     } catch (erro) {
+        await client.query('ROLLBACK');
+
         console.error('Erro ao cadastrar disponibilidade:', erro);
 
         if (erro.code === '23505') {
@@ -988,19 +1077,38 @@ app.post('/disponibilidade', autenticarToken, async (req, res) => {
         res.status(500).send({
             mensagem: 'Erro ao cadastrar disponibilidade.'
         });
+
+    } finally {
+        client.release();
     }
 });
 
-
+// Consulta disponibilidade semanal.
 // Consulta disponibilidade semanal.
 app.get('/disponibilidade', autenticarToken, async (req, res) => {
     try {
         const resultado = await pool.query(
-            `SELECT *
-             FROM disponibilidade
-             WHERE usuario_id = $1
+            `SELECT
+                d.*,
+                COALESCE(
+                    (
+                        SELECT json_agg(
+                            json_build_object(
+                                'id', i.id,
+                                'hora_inicio', i.hora_inicio,
+                                'hora_fim', i.hora_fim
+                            )
+                            ORDER BY i.hora_inicio
+                        )
+                        FROM intervalos_disponibilidade i
+                        WHERE i.disponibilidade_id = d.id
+                    ),
+                    '[]'::json
+                ) AS intervalos
+             FROM disponibilidade d
+             WHERE d.usuario_id = $1
              ORDER BY
-                CASE dia_semana
+                CASE d.dia_semana
                     WHEN 'segunda' THEN 1
                     WHEN 'terca' THEN 2
                     WHEN 'quarta' THEN 3
@@ -1025,12 +1133,13 @@ app.get('/disponibilidade', autenticarToken, async (req, res) => {
     }
 });
 
-
 // Atualiza disponibilidade.
 app.put('/disponibilidade/:id', autenticarToken, async (req, res) => {
+    let client;
+
     try {
         const id = Number(req.params.id);
-        const { dia_semana, horas_disponiveis } = req.body;
+        const { dia_semana, horas_disponiveis, intervalos } = req.body;
 
         if (!Number.isInteger(id) || id <= 0) {
             return res.status(400).send({
@@ -1044,31 +1153,137 @@ app.put('/disponibilidade/:id', autenticarToken, async (req, res) => {
             });
         }
 
+        let totalHoras = horas_disponiveis;
+
+        if (intervalos !== undefined) {
+            if (!Array.isArray(intervalos)) {
+                return res.status(400).send({
+                    mensagem: 'Intervalos inválidos.'
+                });
+            }
+
+            const horarios = [];
+            let totalMinutos = 0;
+            const horarioValido = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+            for (const intervalo of intervalos) {
+                const inicio = intervalo?.hora_inicio;
+                const fim = intervalo?.hora_fim;
+
+                if (
+                    typeof inicio !== 'string' ||
+                    typeof fim !== 'string' ||
+                    !horarioValido.test(inicio) ||
+                    !horarioValido.test(fim)
+                ) {
+                    return res.status(400).send({
+                        mensagem: 'Informe horários no formato HH:MM.'
+                    });
+                }
+
+                const [hInicio, mInicio] = inicio.split(':').map(Number);
+                const [hFim, mFim] = fim.split(':').map(Number);
+
+                const inicioMin = hInicio * 60 + mInicio;
+                const fimMin = hFim * 60 + mFim;
+
+                if (fimMin <= inicioMin) {
+                    return res.status(400).send({
+                        mensagem: 'O horário final deve ser após o inicial.'
+                    });
+                }
+
+                horarios.push({ inicioMin, fimMin });
+                totalMinutos += fimMin - inicioMin;
+            }
+
+            horarios.sort((a, b) => a.inicioMin - b.inicioMin);
+
+            for (let i = 1; i < horarios.length; i++) {
+                if (horarios[i].inicioMin < horarios[i - 1].fimMin) {
+                    return res.status(400).send({
+                        mensagem: 'Existem horários sobrepostos.'
+                    });
+                }
+            }
+
+            totalHoras = Number((totalMinutos / 60).toFixed(2));
+        }
+
         if (
-            typeof horas_disponiveis !== 'number' ||
-            !Number.isFinite(horas_disponiveis) ||
-            horas_disponiveis < 0 ||
-            horas_disponiveis > 24
+            typeof totalHoras !== 'number' ||
+            !Number.isFinite(totalHoras) ||
+            totalHoras < 0 ||
+            totalHoras > 24
         ) {
             return res.status(400).send({
                 mensagem: 'Informe uma quantidade de horas entre 0 e 24.'
             });
         }
 
-        const resultado = await pool.query(
+        client = await pool.connect();
+        await client.query('BEGIN');
+
+        const existente = await client.query(
+            `SELECT id FROM disponibilidade
+             WHERE id = $1 AND usuario_id = $2
+             FOR UPDATE`,
+            [id, req.usuario.id]
+        );
+
+        if (existente.rows.length === 0) {
+            await client.query('ROLLBACK');
+
+            return res.status(404).send({
+                mensagem: 'Disponibilidade não encontrada.'
+            });
+        }
+
+        // Evita alterar apenas o total quando já existem horários.
+        if (intervalos === undefined) {
+            const cadastrados = await client.query(
+                `SELECT id FROM intervalos_disponibilidade
+                 WHERE disponibilidade_id = $1
+                 LIMIT 1`,
+                [id]
+            );
+
+            if (cadastrados.rows.length > 0) {
+                await client.query('ROLLBACK');
+
+                return res.status(400).send({
+                    mensagem: 'Envie os intervalos para atualizar este dia.'
+                });
+            }
+        }
+
+        const resultado = await client.query(
             `UPDATE disponibilidade
              SET dia_semana = $1,
                  horas_disponiveis = $2
              WHERE id = $3 AND usuario_id = $4
              RETURNING *`,
-            [dia_semana, horas_disponiveis, id, req.usuario.id]
+            [dia_semana, totalHoras, id, req.usuario.id]
         );
 
-        if (resultado.rows.length === 0) {
-            return res.status(404).send({
-                mensagem: 'Disponibilidade não encontrada.'
-            });
+        if (Array.isArray(intervalos)) {
+            await client.query(
+                `DELETE FROM intervalos_disponibilidade
+                 WHERE disponibilidade_id = $1`,
+                [id]
+            );
+
+            for (const intervalo of intervalos) {
+                await client.query(
+                    `INSERT INTO intervalos_disponibilidade
+                     (disponibilidade_id, hora_inicio, hora_fim)
+                     VALUES ($1, $2, $3)`,
+                    [id, intervalo.hora_inicio, intervalo.hora_fim]
+                );
+            }
         }
+
+        await client.query('COMMIT');
 
         res.status(200).send({
             mensagem: 'Disponibilidade atualizada com sucesso!',
@@ -1076,6 +1291,10 @@ app.put('/disponibilidade/:id', autenticarToken, async (req, res) => {
         });
 
     } catch (erro) {
+        if (client) {
+            await client.query('ROLLBACK');
+        }
+
         console.error('Erro ao atualizar disponibilidade:', erro);
 
         if (erro.code === '23505') {
@@ -1087,48 +1306,13 @@ app.put('/disponibilidade/:id', autenticarToken, async (req, res) => {
         res.status(500).send({
             mensagem: 'Erro ao atualizar disponibilidade.'
         });
+
+    } finally {
+        if (client) {
+            client.release();
+        }
     }
 });
-
-
-// Exclui disponibilidade.
-app.delete('/disponibilidade/:id', autenticarToken, async (req, res) => {
-    try {
-        const id = Number(req.params.id);
-
-        if (!Number.isInteger(id) || id <= 0) {
-            return res.status(400).send({
-                mensagem: 'ID da disponibilidade inválido.'
-            });
-        }
-
-        const resultado = await pool.query(
-            `DELETE FROM disponibilidade
-             WHERE id = $1 AND usuario_id = $2
-             RETURNING *`,
-            [id, req.usuario.id]
-        );
-
-        if (resultado.rows.length === 0) {
-            return res.status(404).send({
-                mensagem: 'Disponibilidade não encontrada.'
-            });
-        }
-
-        res.status(200).send({
-            mensagem: 'Disponibilidade excluída com sucesso!',
-            disponibilidade: resultado.rows[0]
-        });
-
-    } catch (erro) {
-        console.error('Erro ao excluir disponibilidade:', erro);
-
-        res.status(500).send({
-            mensagem: 'Erro ao excluir disponibilidade.'
-        });
-    }
-});
-
 
 // ==========================================
 // CONSULTAR CRONOGRAMA
@@ -1371,47 +1555,68 @@ app.get('/tentativas', autenticarToken, async (req, res) => {
 // GERAR CRONOGRAMA DE ESTUDOS
 // ==========================================
 
-app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
-    try {
+// ==========================================
+// GERAR CRONOGRAMA DE ESTUDOS
+// ==========================================
 
-        // Recupera o ID da usuária autenticada.
+app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
+    let conexao;
+
+    try {
         const usuarioId = req.usuario.id;
 
-        // Busca as atividades que ainda precisam ser estudadas.
-        const atividades = await pool.query(
-            `SELECT atividades.*
-             FROM atividades
-             INNER JOIN materias
-                ON atividades.materia_id = materias.id
-             WHERE materias.usuario_id = $1
-             AND atividades.arquivada_em IS NULL
-             AND atividades.status IN ('pendente', 'em andamento')`,
+        conexao = await pool.connect();
+        await conexao.query('BEGIN');
+
+        const atividades = await conexao.query(
+            `SELECT a.*
+             FROM atividades a
+             INNER JOIN materias m ON a.materia_id = m.id
+             WHERE m.usuario_id = $1
+             AND a.arquivada_em IS NULL
+             AND a.status IN ('pendente', 'em andamento')`,
             [usuarioId]
         );
 
-        // Busca a disponibilidade semanal da usuária.
-        const disponibilidade = await pool.query(
-            `SELECT dia_semana, horas_disponiveis
-             FROM disponibilidade
-             WHERE usuario_id = $1`,
+        const disponibilidade = await conexao.query(
+            `SELECT
+                d.dia_semana,
+                COALESCE(
+                    json_agg(
+                        json_build_object(
+                            'hora_inicio',
+                            TO_CHAR(i.hora_inicio, 'HH24:MI'),
+                            'hora_fim',
+                            TO_CHAR(i.hora_fim, 'HH24:MI')
+                        )
+                        ORDER BY i.hora_inicio
+                    ) FILTER (WHERE i.id IS NOT NULL),
+                    '[]'::json
+                ) AS intervalos
+             FROM disponibilidade d
+             LEFT JOIN intervalos_disponibilidade i
+                ON i.disponibilidade_id = d.id
+             WHERE d.usuario_id = $1
+             GROUP BY d.id, d.dia_semana`,
             [usuarioId]
         );
 
-        // Verifica se existem atividades para organizar.
         if (atividades.rows.length === 0) {
+            await conexao.query('ROLLBACK');
+
             return res.status(400).send({
                 mensagem: 'Não existem atividades pendentes para organizar.'
             });
         }
 
-        // Verifica se a usuária cadastrou sua disponibilidade.
         if (disponibilidade.rows.length === 0) {
+            await conexao.query('ROLLBACK');
+
             return res.status(400).send({
                 mensagem: 'Cadastre sua disponibilidade antes de gerar o cronograma.'
             });
         }
 
-        // Organiza os dias da semana conforme os nomes usados no banco.
         const nomesDias = [
             'domingo',
             'segunda',
@@ -1422,347 +1627,312 @@ app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
             'sabado'
         ];
 
-        // Transforma a disponibilidade em uma estrutura fácil de consultar.
-        const horasPorDia = {};
+        const intervalosPorDia = {};
 
         disponibilidade.rows.forEach(item => {
-            horasPorDia[item.dia_semana] = Number(item.horas_disponiveis) * 60;
+            intervalosPorDia[item.dia_semana] = item.intervalos || [];
         });
 
-        // Cria os próximos sete dias, começando hoje.
+        const paraMinutos = (horario) => {
+            const [hora, minuto] = horario.split(':').map(Number);
+            return hora * 60 + minuto;
+        };
+
+        const paraHorario = (minutos) => {
+            const hora = Math.floor(minutos / 60);
+            const minuto = minutos % 60;
+
+            return `${String(hora).padStart(2, '0')}:${String(minuto).padStart(2, '0')}`;
+        };
+
+        const hojeTexto = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Sao_Paulo',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(new Date());
+
+        const hoje = new Date(`${hojeTexto}T12:00:00Z`);
+
         const dias = [];
 
         for (let i = 0; i < 7; i++) {
-            const data = new Date();
+            const data = new Date(hoje);
+            data.setUTCDate(data.getUTCDate() + i);
 
-            data.setHours(0, 0, 0, 0);
-            data.setDate(data.getDate() + i);
-
-            // Formata a data como ano-mês-dia.
-            const ano = data.getFullYear();
-            const mes = String(data.getMonth() + 1).padStart(2, '0');
-            const dia = String(data.getDate()).padStart(2, '0');
-
-            const dataFormatada = `${ano}-${mes}-${dia}`;
-            const diaSemana = nomesDias[data.getDay()];
+            const diaSemana = nomesDias[data.getUTCDay()];
+            const dataFormatada = data.toISOString().slice(0, 10);
 
             dias.push({
                 data: dataFormatada,
                 dia_semana: diaSemana,
-                minutos_disponiveis: horasPorDia[diaSemana] || 0,
-                minutos_ocupados: 0
+                intervalos: intervalosPorDia[diaSemana] || []
             });
         }
 
-        // Mantém ocupados os horários já existentes de atividades arquivadas.
-        const horariosArquivados = await pool.query(
-            `SELECT c.data_estudo, COALESCE(SUM(c.duracao_minutos), 0)::integer AS minutos_reservados
+        const inicio = dias[0].data;
+        const fim = dias[6].data;
+
+        // Remove somente os agendamentos ainda não concluídos
+        // das atividades ativas dentro dos próximos sete dias.
+        await conexao.query(
+            `DELETE FROM cronograma c
+             USING atividades a, materias m
+             WHERE c.atividade_id = a.id
+             AND a.materia_id = m.id
+             AND m.usuario_id = $1
+             AND a.arquivada_em IS NULL
+             AND c.concluida IS NOT TRUE
+             AND c.data_estudo BETWEEN $2 AND $3`,
+            [usuarioId, inicio, fim]
+        );
+
+        // Preserva os horários que já estão ocupados.
+        const ocupados = await conexao.query(
+            `SELECT
+                c.data_estudo::text AS data_estudo,
+                TO_CHAR(c.hora_inicio, 'HH24:MI') AS hora_inicio,
+                TO_CHAR(c.hora_fim, 'HH24:MI') AS hora_fim
              FROM cronograma c
              INNER JOIN atividades a ON c.atividade_id = a.id
              INNER JOIN materias m ON a.materia_id = m.id
              WHERE m.usuario_id = $1
-               AND a.arquivada_em IS NOT NULL
-               AND c.data_estudo BETWEEN $2 AND $3
-             GROUP BY c.data_estudo`,
-            [usuarioId, dias[0].data, dias[6].data]
+             AND c.data_estudo BETWEEN $2 AND $3
+             AND c.hora_inicio IS NOT NULL
+             AND c.hora_fim IS NOT NULL`,
+            [usuarioId, inicio, fim]
         );
 
-        const minutosReservadosPorData = new Map(
-            horariosArquivados.rows.map(item => [
-                String(item.data_estudo).slice(0, 10),
-                Number(item.minutos_reservados)
+        // Calcula quanto tempo de cada atividade já foi concluído.
+        const concluidos = await conexao.query(
+            `SELECT
+                c.atividade_id,
+                SUM(c.duracao_minutos)::INTEGER AS minutos
+             FROM cronograma c
+             INNER JOIN atividades a ON c.atividade_id = a.id
+             INNER JOIN materias m ON a.materia_id = m.id
+             WHERE m.usuario_id = $1
+             AND c.concluida IS TRUE
+             GROUP BY c.atividade_id`,
+            [usuarioId]
+        );
+
+        const minutosConcluidos = new Map(
+            concluidos.rows.map(item => [
+                Number(item.atividade_id),
+                Number(item.minutos)
             ])
         );
-        dias.forEach(dia => {
-            dia.minutos_ocupados = minutosReservadosPorData.get(dia.data) || 0;
-        });
 
-        // Calcula a prioridade de cada atividade e ordena da maior para a menor.
-        const atividadesOrdenadas = atividades.rows
+        // Ordena as atividades pela prioridade.
+        const hojeData = new Date(`${inicio}T00:00:00Z`);
+
+        const calcularPrioridade = (atividade) => {
+            let pontos = 0;
+
+            if (atividade.prazo) {
+                const prazo = String(atividade.prazo).slice(0, 10);
+                const dataPrazo = new Date(`${prazo}T00:00:00Z`);
+
+                const diasRestantes = Math.ceil(
+                    (dataPrazo - hojeData) / 86400000
+                );
+
+                if (diasRestantes <= 0) pontos += 50;
+                else if (diasRestantes <= 2) pontos += 40;
+                else if (diasRestantes <= 7) pontos += 30;
+                else pontos += 10;
+            }
+
+            const dificuldade = String(
+                atividade.dificuldade
+            ).toLowerCase();
+
+            if (dificuldade === 'alta' || dificuldade === 'dificil') {
+                pontos += 30;
+            } else if (
+                dificuldade === 'media' ||
+                dificuldade === 'média'
+            ) {
+                pontos += 20;
+            } else {
+                pontos += 10;
+            }
+
+            pontos += Math.min(
+                20,
+                Number(atividade.tempo_estimado) / 10
+            );
+
+            return pontos;
+        };
+
+        const fila = atividades.rows
             .map(atividade => ({
                 ...atividade,
-                ...calcularPrioridade(atividade)
+                restante: Math.max(
+                    0,
+                    Number(atividade.tempo_estimado) -
+                    (minutosConcluidos.get(Number(atividade.id)) || 0)
+                ),
+                prioridade: calcularPrioridade(atividade)
             }))
-            .sort((a, b) => b.pontuacao - a.pontuacao);
+            .filter(atividade => atividade.restante > 0)
+            .sort((a, b) => b.prioridade - a.prioridade);
 
-        // Guarda as atividades que conseguiram entrar no cronograma.
-        const cronogramaGerado = [];
-
-        // Guarda as atividades que não couberam no período.
-        const atividadesNaoAlocadas = [];
-
-        // Distribui cada atividade nos dias disponíveis.
-        for (const atividade of atividadesOrdenadas) {
-
-            const tempoNecessario = Number(atividade.tempo_estimado);
-
-            let atividadeAlocada = false;
-
-            // Procura o primeiro dia em que a atividade consiga caber.
-            for (const dia of dias) {
-
-                const minutosRestantes =
-                    dia.minutos_disponiveis - dia.minutos_ocupados;
-
-                if (minutosRestantes >= tempoNecessario) {
-
-                    // Reserva o tempo necessário naquele dia.
-                    dia.minutos_ocupados += tempoNecessario;
-
-                    // Converte o prazo para o formato ano-mês-dia.
-                    const prazo = atividade.prazo
-                        ? new Date(atividade.prazo).toISOString().slice(0, 10)
-                        : null;
-
-                    // Obtém a data atual no formato ano-mês-dia.
-                    const hoje = new Date();
-                    const hojeFormatado =
-                        `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
-
-                    // Adiciona a atividade ao cronograma.
-                    cronogramaGerado.push({
-                        atividade_id: atividade.id,
-                        titulo: atividade.titulo,
-                        data_estudo: dia.data,
-                        dia_semana: dia.dia_semana,
-                        duracao_minutos: tempoNecessario,
-                        pontuacao_prioridade: atividade.pontuacao,
-
-                        // Indica se o prazo já venceu na data atual.
-                        atrasada: prazo ? prazo < hojeFormatado : false,
-
-                        // Indica se o estudo foi agendado para depois do prazo.
-                        agendada_apos_prazo: prazo ? prazo < dia.data : false
-                    });
-
-                    atividadeAlocada = true;
-                    break;
-                }
-            }
-
-            // Se não encontrou espaço, sinaliza para reorganização.
-            if (!atividadeAlocada) {
-                atividadesNaoAlocadas.push({
-                    atividade_id: atividade.id,
-                    titulo: atividade.titulo,
-                    tempo_estimado: tempoNecessario,
-                    motivo: 'Não há tempo disponível suficiente nos próximos sete dias.'
-                });
-            }
-        }
-
-        // Calcula quantos minutos de estudo ficaram sem espaço.
-        const minutosNaoAlocados = atividadesNaoAlocadas.reduce(
-            (total, atividade) => total + atividade.tempo_estimado,
+        const totalNecessario = fila.reduce(
+            (total, atividade) => total + atividade.restante,
             0
         );
 
-        // Converte o total de minutos em horas.
-        const horasNaoAlocadas = Number(
-            (minutosNaoAlocados / 60).toFixed(2)
-        );
+        const cronograma = [];
+        let totalDisponivel = 0;
+        let totalAlocado = 0;
 
-        // Abre uma conexão exclusiva para salvar o cronograma.
-        const conexao = await pool.connect();
+        // Distribui os estudos em sessões de até 60 minutos.
+        for (const dia of dias) {
+            const horariosOcupados = ocupados.rows
+                .filter(item => item.data_estudo === dia.data)
+                .map(item => ({
+                    inicio: paraMinutos(item.hora_inicio),
+                    fim: paraMinutos(item.hora_fim)
+                }))
+                .sort((a, b) => a.inicio - b.inicio);
 
-        try {
-            // Inicia a transação no banco de dados.
-            await conexao.query('BEGIN');
-
-            // Remove os horários futuros ainda não concluídos
-            // deste período, pertencentes à usuária.
-            await conexao.query(
-                `DELETE FROM cronograma c
-                 USING atividades a, materias m
-                 WHERE c.atividade_id = a.id
-                 AND a.materia_id = m.id
-                 AND m.usuario_id = $1
-                 AND a.arquivada_em IS NULL
-                 AND c.data_estudo BETWEEN $2 AND $3
-                 AND c.concluida = false`,
-                [usuarioId, dias[0].data, dias[6].data]
-            );
-
-            // Salva cada atividade que foi distribuída.
-            for (const item of cronogramaGerado) {
-                await conexao.query(
-                    `INSERT INTO cronograma
-                    (atividade_id, data_estudo, duracao_minutos, concluida)
-                    VALUES ($1, $2, $3, false)`,
-                    [
-                        item.atividade_id,
-                        item.data_estudo,
-                        item.duracao_minutos
-                    ]
+            for (const intervalo of dia.intervalos) {
+                const inicioIntervalo = paraMinutos(
+                    intervalo.hora_inicio
                 );
+
+                const fimIntervalo = paraMinutos(
+                    intervalo.hora_fim
+                );
+
+                if (fimIntervalo <= inicioIntervalo) {
+                    continue;
+                }
+
+                let cursor = inicioIntervalo;
+                const faixasLivres = [];
+
+                for (const ocupado of horariosOcupados) {
+                    if (
+                        ocupado.fim <= cursor ||
+                        ocupado.inicio >= fimIntervalo
+                    ) {
+                        continue;
+                    }
+
+                    if (ocupado.inicio > cursor) {
+                        faixasLivres.push({
+                            inicio: cursor,
+                            fim: Math.min(
+                                ocupado.inicio,
+                                fimIntervalo
+                            )
+                        });
+                    }
+
+                    cursor = Math.max(cursor, ocupado.fim);
+
+                    if (cursor >= fimIntervalo) break;
+                }
+
+                if (cursor < fimIntervalo) {
+                    faixasLivres.push({
+                        inicio: cursor,
+                        fim: fimIntervalo
+                    });
+                }
+
+                for (const faixa of faixasLivres) {
+                    let horario = faixa.inicio;
+
+                    totalDisponivel += faixa.fim - faixa.inicio;
+
+                    while (horario < faixa.fim) {
+                        const atividade = fila.find(
+                            item => item.restante > 0
+                        );
+
+                        if (!atividade) break;
+
+                        const duracao = Math.min(
+                            60,
+                            atividade.restante,
+                            faixa.fim - horario
+                        );
+
+                        const horaInicio = paraHorario(horario);
+                        const horaFim = paraHorario(
+                            horario + duracao
+                        );
+
+                        const resultado = await conexao.query(
+                            `INSERT INTO cronograma (
+                                atividade_id,
+                                data_estudo,
+                                duracao_minutos,
+                                hora_inicio,
+                                hora_fim,
+                                concluida
+                            )
+                            VALUES ($1, $2, $3, $4, $5, FALSE)
+                            RETURNING *`,
+                            [
+                                atividade.id,
+                                dia.data,
+                                duracao,
+                                horaInicio,
+                                horaFim
+                            ]
+                        );
+
+                        cronograma.push(resultado.rows[0]);
+
+                        atividade.restante -= duracao;
+                        totalAlocado += duracao;
+                        horario += duracao;
+                    }
+                }
             }
-
-            // Confirma as alterações no banco.
-            await conexao.query('COMMIT');
-
-        } catch (erroBanco) {
-            // Desfaz as alterações caso ocorra algum erro.
-            await conexao.query('ROLLBACK');
-            throw erroBanco;
-
-        } finally {
-            // Libera a conexão.
-            conexao.release();
         }
 
-        // Retorna o resultado do cálculo e da gravação.
+        const minutosPendentes = totalNecessario - totalAlocado;
+
+        await conexao.query('COMMIT');
+
         return res.status(200).send({
-            mensagem: 'Cronograma calculado e salvo com sucesso!',
-
-            periodo: {
-                inicio: dias[0].data,
-                fim: dias[6].data
-            },
-
-            sobrecarga: {
-                existe: atividadesNaoAlocadas.length > 0,
-                total_atividades: atividadesNaoAlocadas.length,
-                minutos_necessarios: minutosNaoAlocados,
-                horas_necessarias: Number((minutosNaoAlocados / 60).toFixed(2))
-            },
-
-            cronograma: cronogramaGerado,
-            dias: dias,
-            atividades_nao_alocadas: atividadesNaoAlocadas
+            mensagem: minutosPendentes > 0
+                ? 'Cronograma gerado, mas nem todas as atividades couberam na disponibilidade.'
+                : 'Cronograma gerado com sucesso!',
+            cronograma,
+            sobrecarga: minutosPendentes > 0,
+            minutos_disponiveis: totalDisponivel,
+            minutos_necessarios: totalNecessario,
+            minutos_alocados: totalAlocado,
+            minutos_pendentes: minutosPendentes
         });
 
-
     } catch (erro) {
-        console.error('Erro ao preparar cronograma:', erro);
+        if (conexao) {
+            try {
+                await conexao.query('ROLLBACK');
+            } catch (erroRollback) {
+                console.error('Erro no rollback:', erroRollback);
+            }
+        }
+
+        console.error('Erro ao gerar cronograma:', erro);
 
         return res.status(500).send({
-            mensagem: 'Erro ao preparar o cronograma.'
+            mensagem: 'Erro ao gerar cronograma.'
         });
+
+    } finally {
+        conexao?.release();
     }
 });
-
-// ==========================================
-// ROTAS DE USUÁRIAS
-// ==========================================
-
-// Cadastra uma usuária.
-app.post('/usuarios', async (req, res) => {
-    try {
-        const { nome, email, senha } = req.body;
-
-        if (
-            typeof nome !== 'string' || !nome.trim() ||
-            typeof email !== 'string' || !email.trim() ||
-            typeof senha !== 'string' || !senha
-        ) {
-            return res.status(400).send({
-                mensagem: 'Preencha todos os campos corretamente.'
-            });
-        }
-
-        const emailNormalizado = email.trim().toLowerCase();
-
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNormalizado)) {
-            return res.status(400).send({
-                mensagem: 'Informe um e-mail válido.'
-            });
-        }
-
-        const usuarioExistente = await pool.query(
-            'SELECT id FROM usuarios WHERE email = $1',
-            [emailNormalizado]
-        );
-
-        if (usuarioExistente.rows.length > 0) {
-            return res.status(409).send({
-                mensagem: 'Este e-mail já está cadastrado.'
-            });
-        }
-
-        const senhaHash = await bcrypt.hash(senha, 10);
-
-        const resultado = await pool.query(
-            `INSERT INTO usuarios (nome, email, senha)
-             VALUES ($1, $2, $3)
-             RETURNING id, nome, email`,
-            [nome.trim(), emailNormalizado, senhaHash]
-        );
-
-        res.status(201).send({
-            mensagem: 'Usuária cadastrada com sucesso!',
-            usuario: resultado.rows[0]
-        });
-
-    } catch (erro) {
-        console.error('Erro ao cadastrar usuária:', erro);
-
-        res.status(500).send({
-            mensagem: 'Erro interno ao realizar o cadastro.'
-        });
-    }
-});
-
-
-// Realiza login.
-app.post('/login', async (req, res) => {
-    try {
-        const { email, senha } = req.body;
-
-        if (
-            typeof email !== 'string' || !email.trim() ||
-            typeof senha !== 'string' || !senha
-        ) {
-            return res.status(400).send({
-                mensagem: 'Informe o e-mail e a senha.'
-            });
-        }
-
-        const resultado = await pool.query(
-            'SELECT * FROM usuarios WHERE email = $1',
-            [email.trim().toLowerCase()]
-        );
-
-        if (resultado.rows.length === 0) {
-            return res.status(401).send({
-                mensagem: 'E-mail ou senha incorretos.'
-            });
-        }
-
-        const usuario = resultado.rows[0];
-
-        const senhaValida = await bcrypt.compare(senha, usuario.senha);
-
-        if (!senhaValida) {
-            return res.status(401).send({
-                mensagem: 'E-mail ou senha incorretos.'
-            });
-        }
-
-        const token = jwt.sign(
-            { id: usuario.id },
-            process.env.JWT_SECRET,
-            { expiresIn: '2h' }
-        );
-
-        res.status(200).send({
-            mensagem: 'Login realizado com sucesso!',
-            token: token,
-            usuario: {
-                id: usuario.id,
-                nome: usuario.nome,
-                email: usuario.email
-            }
-        });
-
-    } catch (erro) {
-        console.error('Erro ao realizar login:', erro);
-
-        res.status(500).send({
-            mensagem: 'Erro interno ao realizar login.'
-        });
-    }
-});
-
 
 // ==========================================
 // ROTAS TEMPORÁRIAS PARA TESTES

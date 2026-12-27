@@ -221,23 +221,30 @@ function App() {
   const [salvandoDisponibilidade, setSalvandoDisponibilidade] = useState(false)
   const disponibilidadeSavePromiseRef = useRef(null)
 
-  // Controla as horas informadas para cada dia da semana.
-  const [horasPorDia, setHorasPorDia] = useState({
-    segunda: '0',
-    terca: '0',
-    quarta: '0',
-    quinta: '0',
-    sexta: '0',
-    sabado: '0',
-    domingo: '0'
-  })
-
-  // Calcula o total de horas disponíveis na semana,
-  // considerando os valores que estão atualmente na tela.
-  const totalHorasSemana = Object.values(horasPorDia).reduce(
-    (total, horas) => total + (Number(horas) || 0),
-    0
+  // Intervalos de estudo por dia. Os totais são derivados dos horários.
+  const diasDisponibilidade = ['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado', 'domingo']
+  const [intervalosPorDia, setIntervalosPorDia] = useState(() =>
+    Object.fromEntries(diasDisponibilidade.map(dia => [dia, []]))
   )
+  const minutosHorario = horario => {
+    const [h, m] = horario.split(':').map(Number)
+    return h * 60 + m
+  }
+  const minutosDia = intervalos => intervalos.reduce((total, intervalo) => {
+    if (!intervalo.hora_inicio || !intervalo.hora_fim) return total
+    return total + Math.max(0, minutosHorario(intervalo.hora_fim) - minutosHorario(intervalo.hora_inicio))
+  }, 0)
+  const totalHorasSemana = Object.values(intervalosPorDia).reduce((total, intervalos) => total + minutosDia(intervalos) / 60, 0)
+
+  const alterarIntervalo = (dia, indice, campo, valor) => {
+    setIntervalosPorDia(atual => ({ ...atual, [dia]: atual[dia].map((item, i) => i === indice ? { ...item, [campo]: valor } : item) }))
+  }
+  const adicionarIntervalo = dia => {
+    setIntervalosPorDia(atual => ({ ...atual, [dia]: [...atual[dia], { hora_inicio: '', hora_fim: '' }] }))
+  }
+  const removerIntervalo = (dia, indice) => {
+    setIntervalosPorDia(atual => ({ ...atual, [dia]: atual[dia].filter((_, i) => i !== indice) }))
+  }
 
   // Converte horas decimais em horas e minutos.
   function formatarHorasMinutos(horas) {
@@ -1465,17 +1472,15 @@ function App() {
       setDisponibilidade(dados.disponibilidade)
       setDisponibilidadeCarregada(true)
       if (atualizarCampos) {
-        setHorasPorDia({
-          segunda: String(dados.disponibilidade.find(dia => dia.dia_semana === 'segunda')?.horas_disponiveis ?? 0),
-          terca: String(dados.disponibilidade.find(dia => dia.dia_semana === 'terca')?.horas_disponiveis ?? 0),
-          quarta: String(dados.disponibilidade.find(dia => dia.dia_semana === 'quarta')?.horas_disponiveis ?? 0),
-          quinta: String(dados.disponibilidade.find(dia => dia.dia_semana === 'quinta')?.horas_disponiveis ?? 0),
-          sexta: String(dados.disponibilidade.find(dia => dia.dia_semana === 'sexta')?.horas_disponiveis ?? 0),
-          sabado: String(dados.disponibilidade.find(dia => dia.dia_semana === 'sabado')?.horas_disponiveis ?? 0),
-          domingo: String(dados.disponibilidade.find(dia => dia.dia_semana === 'domingo')?.horas_disponiveis ?? 0)
-        })
+        setIntervalosPorDia(Object.fromEntries(diasDisponibilidade.map(dia => {
+          const registro = dados.disponibilidade.find(item => item.dia_semana === dia)
+          return [dia, (registro?.intervalos || []).map(intervalo => ({
+            hora_inicio: intervalo.hora_inicio?.slice(0, 5) || '',
+            hora_fim: intervalo.hora_fim?.slice(0, 5) || ''
+          }))]
+        })))
       }
-      return dados.disponibilidade
+     setDisponibilidade(dados.disponibilidade)
 
     } catch (erro) {
       console.error('Erro ao conectar com o servidor:', erro)
@@ -1488,7 +1493,7 @@ function App() {
   }
 
   // Salva ou atualiza a disponibilidade de um dia.
-  const salvarDisponibilidade = async (diaSemana, horas, token, disponibilidadeExistente) => {
+  const salvarDisponibilidade = async (diaSemana, intervalos, token, disponibilidadeExistente) => {
     try {
       // Define se será um cadastro ou uma edição.
       const metodo = disponibilidadeExistente ? 'PUT' : 'POST'
@@ -1498,7 +1503,16 @@ function App() {
         ? `http://localhost:3001/disponibilidade/${disponibilidadeExistente.id}`
         : 'http://localhost:3001/disponibilidade'
 
-      // Envia os dados para o backend.
+      // Calcula também o total de horas para manter compatibilidade com
+      // o backend que valida o campo horas_disponiveis.
+      const totalMinutos = intervalos.reduce((total, intervalo) => {
+        const [horaInicio, minutoInicio] = intervalo.hora_inicio.split(':').map(Number)
+        const [horaFim, minutoFim] = intervalo.hora_fim.split(':').map(Number)
+        return total + ((horaFim * 60 + minutoFim) - (horaInicio * 60 + minutoInicio))
+      }, 0)
+      const horasDisponiveis = Number((totalMinutos / 60).toFixed(2))
+
+      // Envia os intervalos e o total calculado para o backend.
       const resposta = await fetch(url, {
         method: metodo,
         headers: {
@@ -1507,7 +1521,8 @@ function App() {
         },
         body: JSON.stringify({
           dia_semana: diaSemana,
-          horas_disponiveis: Number(horas)
+          horas_disponiveis: horasDisponiveis,
+          intervalos: intervalos.map(({ hora_inicio, hora_fim }) => ({ hora_inicio, hora_fim }))
         })
       })
 
@@ -1552,7 +1567,19 @@ function App() {
       return false
     }
 
-    const horasParaSalvar = { ...horasPorDia }
+    const intervalosParaSalvar = intervalosPorDia
+    for (const dia of diasDisponibilidade) {
+      const intervalos = intervalosParaSalvar[dia]
+      if (intervalos.some(i => !i.hora_inicio || !i.hora_fim || i.hora_fim <= i.hora_inicio)) {
+        mostrarFeedback('Preencha os horários de início e fim. O fim deve ser após o início.', 'aviso')
+        return false
+      }
+      const ordenados = [...intervalos].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
+      if (ordenados.some((item, i) => i > 0 && item.hora_inicio < ordenados[i - 1].hora_fim)) {
+        mostrarFeedback('Existem intervalos sobrepostos no mesmo dia. Ajuste os horários antes de salvar.', 'aviso')
+        return false
+      }
+    }
     const registrosDisponibilidade = await buscarDisponibilidade(token, false, false)
     if (!registrosDisponibilidade) {
       mostrarFeedback('Não foi possível confirmar a disponibilidade salva. Nenhuma gravação foi feita.', 'erro')
@@ -1574,7 +1601,7 @@ function App() {
     for (const dia of diasDaSemana) {
       const disponibilidadeSalva = await salvarDisponibilidade(
         dia,
-        horasParaSalvar[dia],
+        intervalosParaSalvar[dia],
         token,
         registrosAtualizados.find(registro => registro.dia_semana === dia)
       )
@@ -2632,7 +2659,7 @@ function App() {
               <div className="disponibilidade-semanal">
                 <div className="disponibilidade-cabecalho">
                   <h4>Minha disponibilidade</h4>
-                  <p>Informe quantas horas você pode dedicar aos estudos em cada dia.</p>
+                  <p>Informe os horários em que pode estudar. Você pode adicionar mais de um intervalo por dia.</p>
                 </div>
 
                 <div className="disponibilidade-dias">
@@ -2646,30 +2673,24 @@ function App() {
                     { valor: 'domingo', nome: 'Domingo' }
                   ].map(dia => (
                     <div className="disponibilidade-dia" key={dia.valor}>
-                      <label htmlFor={`horas-${dia.valor}`}>
-                        {dia.nome}
-                      </label>
-
-                      <div className="campo-horas">
-                        <input
-                          id={`horas-${dia.valor}`}
-                          type="text"
-                          inputMode="decimal"
-                          value={horasPorDia[dia.valor]}
-                          disabled={salvandoDisponibilidade}
-                          onChange={evento => {
-                            const valor = evento.target.value.replace(',', '.')
-
-                            if (valor === '' || (/^\d*\.?\d*$/.test(valor) && Number(valor) <= 24)) {
-                              setHorasPorDia({
-                                ...horasPorDia,
-                                [dia.valor]: valor
-                              })
-                            }
-                          }}
-                        />
-                        <span>h</span>
-                      </div>
+                      <strong>{dia.nome}</strong>
+                      {intervalosPorDia[dia.valor].map((intervalo, indice) => (
+                        <div className="intervalo-disponibilidade" key={indice}>
+                          <label>Início
+                            <input type="time" value={intervalo.hora_inicio} disabled={salvandoDisponibilidade}
+                              onChange={e => alterarIntervalo(dia.valor, indice, 'hora_inicio', e.target.value)} />
+                          </label>
+                          <label>Fim
+                            <input type="time" value={intervalo.hora_fim} disabled={salvandoDisponibilidade}
+                              onChange={e => alterarIntervalo(dia.valor, indice, 'hora_fim', e.target.value)} />
+                          </label>
+                          <button type="button" className="remover-intervalo" disabled={salvandoDisponibilidade}
+                            onClick={() => removerIntervalo(dia.valor, indice)}>Remover</button>
+                        </div>
+                      ))}
+                      <button type="button" className="adicionar-intervalo" disabled={salvandoDisponibilidade}
+                        onClick={() => adicionarIntervalo(dia.valor)}>+ Adicionar horário</button>
+                      <span className="total-dia-disponibilidade">{formatarHorasMinutos(minutosDia(intervalosPorDia[dia.valor]) / 60)}</span>
                     </div>
                   ))}
                 </div>
@@ -2684,7 +2705,7 @@ function App() {
                 <button
                   type="button"
                   className="botao-salvar-disponibilidade"
-                  onClick={salvarTodasDisponibilidades}
+                  onClick={() => salvarTodasDisponibilidades()}
                   disabled={salvandoDisponibilidade}
                 >
                   {salvandoDisponibilidade ? 'Salvando disponibilidade...' : 'Salvar disponibilidade'}
