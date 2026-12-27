@@ -2436,40 +2436,6 @@ app.post('/atividades/:id/material/gerar', autenticarToken, async (req, res) => 
     }
 });
 
-app.put('/atividades/:id/material/anotacoes', autenticarToken, async (req, res) => {
-    try {
-        const atividadeId = Number(req.params.id);
-        const anotacoes = req.body?.anotacoes;
-        if (
-            !Number.isInteger(atividadeId) || atividadeId <= 0 ||
-            typeof anotacoes !== 'string' || anotacoes.length > 20000
-        ) {
-            return res.status(400).json({ mensagem: 'Informe anotações válidas (até 20.000 caracteres).' });
-        }
-        const atividade = await buscarAtividadeDaUsuaria(atividadeId, req.usuario.id);
-        if (!atividade.rows.length) {
-            return res.status(404).json({ mensagem: 'Atividade não encontrada.' });
-        }
-        const salvo = await pool.query(
-            `UPDATE materiais_estudo
-             SET anotacoes = $1, atualizado_em = NOW()
-             WHERE atividade_id = $2 AND usuario_id = $3
-             RETURNING anotacoes, atualizado_em`,
-            [anotacoes, atividadeId, req.usuario.id]
-        );
-        if (!salvo.rows.length) {
-            return res.status(404).json({ mensagem: 'Gere o material de estudo antes de salvar anotações.' });
-        }
-        return res.status(200).json({
-            mensagem: 'Anotações salvas com sucesso.',
-            ...salvo.rows[0]
-        });
-    } catch (erro) {
-        console.error('Erro ao salvar anotações:', erro);
-        return res.status(500).json({ mensagem: 'Não foi possível salvar as anotações.' });
-    }
-});
-
 app.post('/atividades/:id/exercicios/gerar', autenticarToken, async (req, res) => {
     try {
         // Valida o ID da atividade.
