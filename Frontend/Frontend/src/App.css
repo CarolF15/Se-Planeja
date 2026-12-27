@@ -3171,3 +3171,65 @@
     flex-direction: column;
   }
 }
+
+
+/* Meu espaço de estudos — ambiente de leitura */
+.secao-estudos { display: flex; flex-direction: column; gap: 24px; }
+.cabecalho-estudos { padding: 30px 34px; border: 1px solid #e4dce7; border-radius: 20px; background: linear-gradient(120deg, #f3eef5 0%, #fbf8f3 72%); }
+.etiqueta-estudos, .rotulo-secao-material { display: inline-block; color: #75647f; font-size: 10px; font-weight: 800; letter-spacing: .11em; }
+.cabecalho-estudos h2 { margin: 8px 0; color: #4e4057; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; }
+.cabecalho-estudos p { max-width: 650px; margin: 0; color: #6d6870; font-size: 14px; line-height: 1.65; }
+.estudos-layout { display: grid; grid-template-columns: minmax(260px, .78fr) minmax(0, 1.5fr); align-items: start; gap: 22px; }
+.lista-conteudos-estudo, .painel-material-estudo { min-width: 0; padding: 22px; border: 1px solid var(--borda-clara); border-radius: 17px; background: #fff; box-shadow: 0 4px 18px rgba(57,56,61,.045); }
+.titulo-lista-estudos { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
+.titulo-lista-estudos h3, .cabecalho-material-estudo h3 { margin: 0; color: #4e4057; font-size: 19px; line-height: 1.35; }
+.titulo-lista-estudos p, .cabecalho-material-estudo p { margin: 5px 0 0; color: var(--texto-secundario); font-size: 12px; line-height: 1.5; }
+.contador-conteudos-estudo { flex: 0 0 auto; padding: 5px 9px; border-radius: 99px; background: #f0ebf2; color: #594b63; font-size: 11px; font-weight: 700; }
+.grade-conteudos-estudo { display: flex; flex-direction: column; gap: 10px; }
+.cartao-conteudo-estudo { display: grid; grid-template-columns: 38px minmax(0,1fr); gap: 10px 12px; padding: 14px; border: 1px solid #ece7ed; border-radius: 13px; background: #fffdfa; transition: border-color .18s ease, background .18s ease; }
+.cartao-conteudo-estudo.selecionado { border-color: #a99ab2; background: #f8f5f9; }
+.icone-conteudo-estudo { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: #eee8f1; color: #675477; font-size: 20px; }
+.dados-conteudo-estudo { min-width: 0; }
+.dados-conteudo-estudo > span { color: #788573; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.dados-conteudo-estudo h4 { margin: 4px 0; color: #4e4057; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.dados-conteudo-estudo p { display: -webkit-box; margin: 0; overflow: hidden; color: #77717a; font-size: 11px; line-height: 1.5; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.cartao-conteudo-estudo button, .estado-vazio-estudos button { grid-column: 2; justify-self: start; min-height: 34px; padding: 7px 12px; border: 1px solid #ded5e3; border-radius: 8px; background: #f1edf3; color: #594b63; font-size: 11px; font-weight: 700; cursor: pointer; }
+.cartao-conteudo-estudo button:hover, .estado-vazio-estudos button:hover { background: #e7dfeb; }
+.painel-material-estudo { margin: 0; padding: 26px; }
+.cabecalho-material-estudo { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding-bottom: 19px; border-bottom: 1px solid #eee9ef; }
+.cabecalho-material-estudo h3 { margin-top: 7px; font-size: 22px; }
+.botao-fechar-material { flex: 0 0 auto; padding: 7px 11px; border: 1px solid #e5dfe7; border-radius: 8px; background: #fff; color: #6b626e; font-size: 11px; cursor: pointer; }
+.convite-material-estudo, .estado-vazio-material, .estado-vazio-estudos { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 260px; padding: 28px 20px; text-align: center; }
+.convite-material-estudo > span, .estado-vazio-material > span, .estado-vazio-estudos > span { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 13px; border-radius: 15px; background: #f0ebf2; color: #75647f; font-size: 25px; }
+.convite-material-estudo h3, .estado-vazio-material h4, .estado-vazio-estudos h3 { margin: 0 0 8px; color: #4e4057; font-size: 18px; }
+.convite-material-estudo p, .estado-vazio-material p, .estado-vazio-estudos p { max-width: 450px; margin: 0; color: #77717a; font-size: 13px; line-height: 1.7; }
+.estado-vazio-material { min-height: 310px; }
+.estado-vazio-material h4 { font-size: 20px; }
+.botao-gerar-material { min-height: 42px; margin-top: 18px; padding: 10px 17px; border: 1px solid #75647f; border-radius: 9px; background: #75647f; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.botao-gerar-material:hover:not(:disabled) { background: #594b63; }
+.botao-gerar-material:disabled, .botao-regenerar-material:disabled { opacity: .55; cursor: wait; }
+.estado-carregamento-material, .mensagem-erro-material { margin: 18px 0; padding: 12px 14px; border-radius: 9px; background: #f6f3f7; color: #62566a; font-size: 12px; }
+.mensagem-erro-material { background: #fbefeb; color: #8a4f40; }
+.conteudo-material-estudo { gap: 0; padding-top: 8px; }
+.secao-conteudo-aula { padding: 22px 0; border-bottom: 1px solid #eee9ef; }
+.secao-conteudo-aula:last-child { border-bottom: 0; }
+.secao-conteudo-aula h4 { margin: 7px 0 12px; color: #4e4057; font-size: 18px; }
+.texto-material-estudo { color: #514c54; font-size: 14px; line-height: 1.85; white-space: pre-wrap; }
+.lista-objetivos-material { display: grid; gap: 9px; margin: 0; padding-left: 22px; color: #514c54; font-size: 13px; line-height: 1.65; }
+.grade-exemplos-material { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.exemplo-material-estudo { margin: 0; padding: 16px; border: 1px solid #e7e0e9; border-radius: 12px; background: #faf8fb; }
+.exemplo-material-estudo strong { color: #594b63; font-size: 13px; }
+.exemplo-material-estudo p { margin: 8px 0 0; color: #5e5861; font-size: 12px; line-height: 1.7; }
+.resumo-material-estudo { padding: 19px; border: 1px solid #dfe6dc; border-radius: 12px; background: #f5f7f2; }
+.resumo-material-estudo h4 { color: #52634e; }
+.referencias-material-estudo { display: grid; gap: 10px; }
+.referencias-material-estudo article { margin: 0; padding: 15px; border: 1px solid #ece7ed; border-radius: 11px; background: #fffdfa; }
+.referencias-material-estudo article strong { color: #594b63; font-size: 13px; }
+.referencias-material-estudo article p { margin: 6px 0 0; color: #6d6870; font-size: 12px; line-height: 1.6; }
+.referencias-material-estudo a { display: inline-block; margin-top: 9px; color: #675477; font-size: 12px; font-weight: 700; }
+.anotacoes-material-estudo > p { margin: -4px 0 12px; color: #77717a; font-size: 12px; }
+.anotacoes-material-estudo textarea { width: 100%; min-height: 135px; padding: 13px; border: 1px solid #ded7e1; border-radius: 10px; background: #fffdfa; color: #403b43; font: inherit; font-size: 13px; line-height: 1.6; resize: vertical; }
+.acoes-material-estudo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.botao-regenerar-material { min-height: 42px; margin-top: 18px; padding: 10px 15px; border: 1px solid #ded5e3; border-radius: 9px; background: #fff; color: #675477; font-size: 12px; font-weight: 700; cursor: pointer; }
+@media (max-width: 900px) { .estudos-layout { grid-template-columns: 1fr; } .grade-conteudos-estudo { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 600px) { .cabecalho-estudos { padding: 23px 20px; } .lista-conteudos-estudo, .painel-material-estudo { padding: 17px; } .grade-conteudos-estudo, .grade-exemplos-material { grid-template-columns: 1fr; } .cabecalho-material-estudo { flex-direction: column; } .cartao-conteudo-estudo button { grid-column: 1 / -1; width: 100%; } .acoes-material-estudo > button { width: 100%; } }
