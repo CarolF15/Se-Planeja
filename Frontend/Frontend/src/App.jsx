@@ -2240,7 +2240,7 @@ function App() {
               onClick={() => navegarPagina('materias')}
             >
               <span>▤</span>
-              Matérias
+              Jornadas de aprendizagem
             </button>
 
             <button
@@ -2249,7 +2249,7 @@ function App() {
               onClick={() => navegarPagina('atividades')}
             >
               <span>✓</span>
-              Atividades
+              Plano de estudos
             </button>
 
             <button
@@ -2258,7 +2258,7 @@ function App() {
               onClick={() => navegarPagina('cronograma')}
             >
               <span>▦</span>
-              Cronograma
+              Agenda de estudos
             </button>
 
             <button
@@ -2267,7 +2267,7 @@ function App() {
               onClick={() => navegarPagina('exercicios')}
             >
               <span>✎</span>
-              Exercícios
+              Práticas
             </button>
 
             <button
@@ -2276,7 +2276,7 @@ function App() {
               onClick={() => navegarPagina('progresso')}
             >
               <span>◷</span>
-              Meu progresso
+              Minha evolução
             </button>
           </nav>
 
@@ -2328,7 +2328,7 @@ function App() {
 
           <section className="resumo-estudos">
             <article className="card-resumo">
-              <span>Matérias cadastradas</span>
+              <span>Jornadas cadastradas</span>
               <strong>{materias.length}</strong>
               <p>Suas áreas de aprendizado</p>
             </article>
@@ -2506,8 +2506,8 @@ function App() {
           <section className="dashboard-secao secao-materias" id="materias">
             <div className="secao-cabecalho">
               <div>
-                <h3>Minhas matérias</h3>
-                <p>Organize os assuntos que fazem parte da sua jornada.</p>
+                <h3>Minhas jornadas de aprendizagem</h3>
+                <p>Organize o que você quer aprender e acompanhar.</p>
               </div>
 
               <button
@@ -2518,7 +2518,7 @@ function App() {
                   setMostrarFormularioMateria(!mostrarFormularioMateria)
                 }}
               >
-                {mostrarFormularioMateria ? 'Cancelar' : '+ Nova matéria'}
+                {mostrarFormularioMateria ? 'Cancelar' : '+ Nova jornada'}
               </button>
             </div>
 
@@ -2557,19 +2557,19 @@ function App() {
                   }
                 }}
               >
-                <label htmlFor="nome-materia">Nome da matéria</label>
+                <label htmlFor="nome-materia">Nome da jornada</label>
 
                 <input
                   id="nome-materia"
                   type="text"
                   value={nomeMateria}
                   onChange={(evento) => setNomeMateria(evento.target.value)}
-                  placeholder="Ex.: Psicologia, inglês, tecnologia, gestão..."
+                  placeholder="Ex.: Desenvolvimento web, inglês para conversação, gestão de projetos..."
                   maxLength={100}
                   required
                 />
 
-                <label htmlFor="objetivo-materia">O que você deseja alcançar com esta matéria?</label>
+                <label htmlFor="objetivo-materia">O que você deseja aprender nesta jornada?</label>
 
                 <textarea
                   id="objetivo-materia"
@@ -2591,19 +2591,19 @@ function App() {
                   <option value="avancado">Avançado</option>
                 </select>
 
-                <label htmlFor="tipo-trilha-materia">Como deseja organizar seu aprendizado?</label>
+                <label htmlFor="tipo-trilha-materia">Como deseja definir o que vai estudar?</label>
 
                 <select
                   id="tipo-trilha-materia"
                   value={tipoTrilhaMateria}
                   onChange={(evento) => setTipoTrilhaMateria(evento.target.value)}
                 >
-                  <option value="sugerida">Quero uma trilha sugerida</option>
-                  <option value="propria">Quero criar minha própria trilha</option>
+                  <option value="sugerida">Quero sugestões para minha jornada</option>
+                  <option value="propria">Quero montar minha própria jornada</option>
                 </select>
 
                 <button type="submit">
-                  {materiaEmEdicao ? 'Salvar alterações' : 'Cadastrar matéria'}
+                  {materiaEmEdicao ? 'Salvar alterações' : 'Criar jornada'}
                 </button>
               </form>
             )}
@@ -2642,7 +2642,7 @@ function App() {
                   </article>
                 ))
               ) : (
-                <p>Você ainda não cadastrou matérias. Comece adicionando sua primeira!</p>
+                <p>Você ainda não criou uma jornada. Comece escolhendo o que deseja aprender!</p>
               )}
             </div>
           </section>
@@ -2653,7 +2653,7 @@ function App() {
             <section className="dashboard-secao secao-cronograma">
               <div className="secao-cabecalho">
                 <div>
-                  <h3>Meu cronograma</h3>
+                  <h3>Minha agenda de estudos</h3>
                   <p>
                     Organize seus estudos e acompanhe o que precisa ser feito.
                   </p>
@@ -2723,7 +2723,7 @@ function App() {
                 onClick={gerarCronograma}
                 disabled={salvandoDisponibilidade}
               >
-                {salvandoDisponibilidade ? 'Salvando disponibilidade...' : 'Gerar meu cronograma'}
+                {salvandoDisponibilidade ? 'Salvando disponibilidade...' : 'Organizar minha agenda'}
               </button>
 
               <div className="resumo-cronograma">
@@ -2787,7 +2787,7 @@ function App() {
                   })
                 ) : (
                   <p>
-                    Seu cronograma ainda está vazio. Gere seu planejamento
+                    Sua agenda ainda está vazia. Organize seus estudos
                     para começar a organizar seus estudos.
                   </p>
                 )}
@@ -2798,7 +2798,7 @@ function App() {
           {paginaAtiva === 'atividades' && (
             <section className="secao-atividades">
               <header className="cabecalho-atividades">
-                <h2>Planeje seus estudos</h2>
+                <h2>Meu plano de estudos</h2>
                 <p>
                   Organize novas atividades com apoio da IA ou continue
                   acompanhando seus estudos cadastrados.
@@ -2808,16 +2808,16 @@ function App() {
               <section className="planejamento-ia">
                 <div className="cabecalho-bloco-atividades">
                   <div>
-                    <h3>Planejar estudos com IA</h3>
+                    <h3>Monte seu plano de estudos</h3>
                     <p>
-                      Escolha uma matéria e personalize o foco do seu plano.
+                      Escolha uma jornada e indique o que deseja estudar.
                     </p>
                   </div>
                 </div>
 
                 <div className="planejamento-ia-campos">
                   <div className="campo-planejamento-ia">
-                    <label htmlFor="materia-planejamento-ia">Matéria</label>
+                    <label htmlFor="materia-planejamento-ia">Jornada de aprendizagem</label>
                     <select
                       id="materia-planejamento-ia"
                       value={materiaPlanejamentoIA}
@@ -2835,7 +2835,7 @@ function App() {
                         setMensagemPlanejamentoIA('')
                       }}
                     >
-                      <option value="">Selecione uma matéria</option>
+                      <option value="">Selecione uma jornada</option>
                       {materias.map(materia => (
                         <option key={materia.id} value={materia.id}>
                           {materia.nome}
@@ -2844,7 +2844,7 @@ function App() {
                     </select>
                     {materias.length === 0 && (
                       <span className="ajuda-planejamento-ia">
-                        Cadastre uma matéria antes de planejar seus estudos.
+                        Crie uma jornada de aprendizagem antes de montar seu plano.
                       </span>
                     )}
                   </div>
@@ -2870,7 +2870,7 @@ function App() {
 
                   <div className="campo-planejamento-ia campo-objetivo-planejamento">
                     <label htmlFor="objetivo-aprendizado-ia">
-                      O que deseja aprender ou aprofundar? (opcional)
+                      O que deseja estudar ou aprofundar? (opcional)
                     </label>
                     <textarea
                       id="objetivo-aprendizado-ia"
@@ -3304,7 +3304,7 @@ function App() {
             <section className="dashboard-secao secao-materias">
               <div className="secao-cabecalho">
                 <div>
-                  <h3>Exercícios</h3>
+                  <h3>Práticas</h3>
                   <p>
                     Gere questões com base no conteúdo das atividades cadastradas.
                   </p>
@@ -3471,8 +3471,8 @@ function App() {
             <section className="dashboard-secao secao-historico-praticas" id="progresso">
               <div className="secao-cabecalho">
                 <div>
-                  <h3>Histórico de práticas</h3>
-                  <p>Suas atividades de estudo concluídas.</p>
+                  <h3>Minha evolução</h3>
+                  <p>Acompanhe suas práticas e atividades concluídas.</p>
                 </div>
               </div>
 
