@@ -1669,7 +1669,9 @@ app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
 
         const dias = [];
 
-        for (let i = 0; i < 7; i++) {
+        // O plano é montado para os próximos sete dias, começando amanhã.
+        // O dia atual fica reservado à seção "Seu plano de hoje".
+        for (let i = 1; i <= 7; i++) {
             const data = new Date(hoje);
             data.setUTCDate(data.getUTCDate() + i);
 
