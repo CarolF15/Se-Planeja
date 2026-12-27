@@ -1728,7 +1728,10 @@ function App() {
         return
       }
 
-      setSobrecargaCronograma(dados.sobrecarga?.existe === true)
+      const sobrecarga = dados.sobrecarga
+      const existeSobrecarga = sobrecarga?.existe === true
+      setSobrecargaCronograma(existeSobrecarga)
+
       const cronogramaAtualizado = await buscarCronograma(token)
 
       if (!cronogramaAtualizado) {
@@ -1736,15 +1739,16 @@ function App() {
         return
       }
 
-      if (dados.sobrecarga?.existe === true) {
-        const quantidade = dados.sobrecarga.total_atividades
+      if (existeSobrecarga) {
+        const quantidade = Number(sobrecarga.total_atividades) || 0
         const atividades = quantidade === 1
-          ? '1 atividade não coube'
-          : `${quantidade} atividades não couberam`
+          ? '1 atividade ficou parcialmente ou totalmente sem horário'
+          : `${quantidade} atividades ficaram parcialmente ou totalmente sem horário`
+        const horasPendentes = Number(sobrecarga.horas_necessarias) || 0
 
-        mostrarFeedback(`Cronograma gerado, mas ${atividades}. Ainda são necessárias ${formatarHorasMinutos(dados.sobrecarga.horas_necessarias)}.`, 'aviso')
+        mostrarFeedback(`Cronograma gerado, mas ${atividades}. Restam ${formatarHorasMinutos(horasPendentes)} de estudo para distribuir.`, 'aviso')
       } else {
-        mostrarFeedback('Cronograma gerado com sucesso!', 'sucesso')
+        mostrarFeedback('Cronograma gerado com sucesso! Todas as atividades pendentes foram distribuídas.', 'sucesso')
       }
     } catch (erro) {
       console.error('Erro ao gerar cronograma:', erro)
