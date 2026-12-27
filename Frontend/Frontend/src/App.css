@@ -3093,3 +3093,81 @@
 .total-dia-disponibilidade { color: var(--texto-secundario); font-size: 12px; }
 .adicionar-intervalo:focus-visible, .remover-intervalo:focus-visible, .intervalo-disponibilidade input:focus-visible { outline: 2px solid var(--roxo); outline-offset: 2px; }
 @media (max-width: 600px) { .disponibilidade-dias { grid-template-columns: 1fr; } }
+
+
+/* Material didático persistido por atividade */
+.painel-material-estudo {
+  margin: 2rem 0;
+  padding: 1.5rem;
+  border: 1px solid #ddd5e3;
+  border-radius: 16px;
+  background: #fffdfb;
+}
+
+.painel-material-estudo .cabecalho-bloco-atividades {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.conteudo-material-estudo {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.conteudo-material-estudo h4 {
+  margin: 1rem 0 0.15rem;
+  color: #594b63;
+}
+
+.texto-material-estudo {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  color: #403b43;
+}
+
+.exemplo-material-estudo,
+.referencias-material-estudo article {
+  padding: 1rem;
+  border-radius: 10px;
+  background: #f5f1e9;
+  margin: 0.5rem 0;
+}
+
+.exemplo-material-estudo p,
+.referencias-material-estudo p {
+  margin: 0.45rem 0;
+  line-height: 1.55;
+}
+
+.referencias-material-estudo a {
+  color: #675477;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.painel-material-estudo textarea {
+  width: 100%;
+  min-height: 130px;
+  padding: 0.85rem;
+  border: 1px solid #cfc6d3;
+  border-radius: 10px;
+  font: inherit;
+  resize: vertical;
+}
+
+.painel-material-estudo button {
+  margin: 0.45rem 0.5rem 0.45rem 0;
+}
+
+@media (max-width: 640px) {
+  .painel-material-estudo {
+    padding: 1rem;
+  }
+
+  .painel-material-estudo .cabecalho-bloco-atividades {
+    flex-direction: column;
+  }
+}
