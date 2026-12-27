@@ -1617,6 +1617,19 @@ app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
             });
         }
 
+        const totalIntervalosCadastrados = disponibilidade.rows.reduce(
+            (total, item) => total + (Array.isArray(item.intervalos) ? item.intervalos.length : 0),
+            0
+        );
+
+        if (totalIntervalosCadastrados === 0) {
+            await conexao.query('ROLLBACK');
+
+            return res.status(400).send({
+                mensagem: 'Adicione pelo menos um intervalo de horário na sua disponibilidade antes de gerar o cronograma.'
+            });
+        }
+
         const nomesDias = [
             'domingo',
             'segunda',
@@ -1898,16 +1911,23 @@ app.post('/cronograma/gerar', autenticarToken, async (req, res) => {
             }
         }
 
-        const minutosPendentes = totalNecessario - totalAlocado;
+        const minutosPendentes = Math.max(0, totalNecessario - totalAlocado);
+        const atividadesNaoAlocadas = fila.filter(atividade => atividade.restante > 0).length;
+        const existeSobrecarga = minutosPendentes > 0;
 
         await conexao.query('COMMIT');
 
         return res.status(200).send({
-            mensagem: minutosPendentes > 0
+            mensagem: existeSobrecarga
                 ? 'Cronograma gerado, mas nem todas as atividades couberam na disponibilidade.'
                 : 'Cronograma gerado com sucesso!',
             cronograma,
-            sobrecarga: minutosPendentes > 0,
+            sobrecarga: {
+                existe: existeSobrecarga,
+                total_atividades: atividadesNaoAlocadas,
+                minutos_necessarios: minutosPendentes,
+                horas_necessarias: Number((minutosPendentes / 60).toFixed(2))
+            },
             minutos_disponiveis: totalDisponivel,
             minutos_necessarios: totalNecessario,
             minutos_alocados: totalAlocado,
