@@ -72,6 +72,68 @@ function ConfirmationDialog({ confirmation, onCancel, onConfirm }) {
   )
 }
 
+
+const ETAPAS_GUIA = [
+  { pagina: 'painel', alvo: '[data-tour="painel"]', titulo: 'Visão geral', texto: 'Este é seu painel. Aqui você acompanha um resumo das jornadas, atividades pendentes e progresso.' },
+  { pagina: 'materias', alvo: '[data-tour="materias"]', titulo: 'Jornadas de aprendizagem', texto: 'Cadastre as áreas que deseja aprender. Cada jornada reúne matérias e objetivos de aprendizagem.' },
+  { pagina: 'atividades', alvo: '[data-tour="atividades"]', titulo: 'Plano de estudos', texto: 'Organize o que precisa estudar em atividades. Revise os conteúdos, prazos, dificuldades e tempos estimados.' },
+  { pagina: 'cronograma', alvo: '[data-tour="cronograma"]', titulo: 'Agenda de estudos', texto: 'Informe seus horários disponíveis e gere um cronograma compatível com sua rotina. Você pode acompanhar as atividades por aqui.' },
+  { pagina: 'estudos', alvo: '[data-tour="estudos"]', titulo: 'Meu espaço de estudos', texto: 'Abra uma atividade e gere seu material de estudo. A explicação fica salva para você consultar novamente.' },
+  { pagina: 'exercicios', alvo: '[data-tour="exercicios"]', titulo: 'Práticas', texto: 'Depois de estudar, gere questões relacionadas ao conteúdo, responda e envie para ver sua correção.' },
+  { pagina: 'progresso', alvo: '[data-tour="progresso"]', titulo: 'Minha evolução', texto: 'Consulte seu histórico de práticas e acompanhe seus resultados ao longo da jornada.' }
+]
+
+function TourGuiado({ indice, onProximo, onAnterior, onFechar }) {
+  const etapa = ETAPAS_GUIA[indice]
+  const [posicao, setPosicao] = useState(null)
+
+  useEffect(() => {
+    let ativo = true
+    const localizar = () => {
+      const elemento = document.querySelector(etapa.alvo)
+      if (!elemento) return
+      const retangulo = elemento.getBoundingClientRect()
+      if (ativo) setPosicao({
+        top: Math.max(12, retangulo.top),
+        left: Math.max(12, retangulo.left),
+        width: retangulo.width,
+        height: retangulo.height
+      })
+    }
+    const frame = window.requestAnimationFrame(localizar)
+    window.addEventListener('resize', localizar)
+    window.addEventListener('scroll', localizar, true)
+    const observador = new MutationObserver(localizar)
+    observador.observe(document.body, { childList: true, subtree: true })
+    return () => {
+      ativo = false
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('resize', localizar)
+      window.removeEventListener('scroll', localizar, true)
+      observador.disconnect()
+    }
+  }, [etapa])
+
+  return (
+    <div className="tour-guia-overlay" role="presentation">
+      {posicao && <div className="tour-guia-destaque" style={{ top: posicao.top, left: posicao.left, width: posicao.width, height: posicao.height }} />}
+      <section className="tour-guia-cartao" role="dialog" aria-modal="true" aria-labelledby="tour-guia-titulo">
+        <div className="tour-guia-progresso"><span>CONHEÇA O SE PLANEJA</span><span>{indice + 1} de {ETAPAS_GUIA.length}</span></div>
+        <h2 id="tour-guia-titulo">{etapa.titulo}</h2>
+        <p>{etapa.texto}</p>
+        {!posicao && <small>Carregando esta área da plataforma…</small>}
+        <div className="tour-guia-acoes">
+          <button type="button" className="tour-guia-pular" onClick={onFechar}>Pular tour</button>
+          <div>
+            <button type="button" onClick={onAnterior} disabled={indice === 0}>Anterior</button>
+            <button type="button" className="tour-guia-avancar" onClick={onProximo}>{indice === ETAPAS_GUIA.length - 1 ? 'Concluir' : 'Próximo'}</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 // Componente principal do Se Planeja
 function App() {
 
@@ -79,6 +141,7 @@ function App() {
   const [telaAtual, setTelaAtual] = useState('inicio')
   const [feedback, setFeedback] = useState(null)
   const [confirmation, setConfirmation] = useState(null)
+  const [indiceTour, setIndiceTour] = useState(null)
   const confirmationResolver = useRef(null)
   const confirmationTrigger = useRef(null)
   const [errosCadastro, setErrosCadastro] = useState({})
@@ -1931,6 +1994,26 @@ function App() {
         onCancel={() => responderConfirmacao(false)}
         onConfirm={() => responderConfirmacao(true)}
       />
+      {indiceTour !== null && (
+        <TourGuiado
+          indice={indiceTour}
+          onFechar={() => setIndiceTour(null)}
+          onAnterior={() => {
+            const proximo = Math.max(0, indiceTour - 1)
+            setIndiceTour(proximo)
+            navegarPagina(ETAPAS_GUIA[proximo].pagina)
+          }}
+          onProximo={() => {
+            if (indiceTour === ETAPAS_GUIA.length - 1) {
+              setIndiceTour(null)
+              return
+            }
+            const proximo = indiceTour + 1
+            setIndiceTour(proximo)
+            navegarPagina(ETAPAS_GUIA[proximo].pagina)
+          }}
+        />
+      )}
 
       {/* Tela de login e cadastro */}
       {telaAtual === 'acesso' && (
@@ -2346,6 +2429,15 @@ function App() {
             </button>
           </nav>
 
+          <div className="menu-ajuda">
+            <button type="button" className="botao-menu-como-usar" onClick={() => { navegarPagina('painel'); setIndiceTour(0) }}>
+              <span aria-hidden="true">✦</span> Como usar
+            </button>
+            <button type="button" className="botao-menu-manual" onClick={() => navegarPagina('manual')}>
+              <span aria-hidden="true">▤</span> Manual do usuário
+            </button>
+          </div>
+
           <div className="menu-rodape">
             <p>Cada passo importa.</p>
             <span>Você está construindo seu futuro, no seu ritmo.</span>
@@ -2366,6 +2458,10 @@ function App() {
                 {usuarioLogado?.nome?.charAt(0).toUpperCase() || 'U'}
               </div>
 
+              <button type="button" className="botao-ajuda-contextual" onClick={() => {
+                const indice = ETAPAS_GUIA.findIndex(etapa => etapa.pagina === paginaAtiva)
+                setIndiceTour(indice >= 0 ? indice : 0)
+              }}>Como usar esta área</button>
               <button
                 type="button"
                 onClick={fazerLogout}
@@ -3733,6 +3829,28 @@ function App() {
                   Ainda não há práticas concluídas no seu histórico. Quando concluir uma atividade, ela aparecerá aqui.
                 </p>
               )}
+            </section>
+          )}
+
+
+          {paginaAtiva === 'manual' && (
+            <section className="dashboard-secao pagina-manual-usuario">
+              <div className="cabecalho-manual">
+                <span>GUIA DE CONSULTA</span>
+                <h2>Manual do usuário</h2>
+                <p>Encontre orientações para cada etapa da sua jornada de aprendizagem. Se preferir, use o botão Como usar para receber uma apresentação guiada sobre a tela real.</p>
+                <button type="button" onClick={() => { navegarPagina('painel'); setIndiceTour(0) }}>Iniciar tour guiado</button>
+              </div>
+              <div className="grade-manual-usuario">
+                <article><span>01</span><h3>Visão geral</h3><p>Use o Painel para acompanhar suas jornadas, atividades pendentes e progresso.</p></article>
+                <article><span>02</span><h3>Jornadas de aprendizagem</h3><p>Cadastre as áreas que deseja aprender e organize seus objetivos e matérias.</p></article>
+                <article><span>03</span><h3>Plano de estudos</h3><p>Crie atividades vinculadas às matérias. Revise o conteúdo, o prazo, a dificuldade e o tempo estimado.</p></article>
+                <article><span>04</span><h3>Agenda de estudos</h3><p>Informe os dias e intervalos em que pode estudar. Salve a disponibilidade e gere seu cronograma.</p></article>
+                <article><span>05</span><h3>Meu espaço de estudos</h3><p>Selecione uma atividade para consultar ou gerar o material de estudo. O material fica associado à atividade.</p></article>
+                <article><span>06</span><h3>Práticas</h3><p>Selecione uma atividade estudada, gere as questões, marque as alternativas e envie suas respostas para correção.</p></article>
+                <article><span>07</span><h3>Minha evolução</h3><p>Consulte o histórico das práticas e use os resultados para identificar conteúdos que merecem revisão.</p></article>
+              </div>
+              <p className="nota-manual-usuario">Dica: a geração de materiais e questões depende da disponibilidade do serviço de inteligência artificial. Revise as referências sugeridas antes de utilizá-las.</p>
             </section>
           )}
 
