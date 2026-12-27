@@ -183,8 +183,6 @@ function App() {
   const [materialEstudo, setMaterialEstudo] = useState(null)
   const [carregandoMaterial, setCarregandoMaterial] = useState(false)
   const [gerandoMaterial, setGerandoMaterial] = useState(false)
-  const [anotacoesMaterial, setAnotacoesMaterial] = useState('')
-  const [salvandoAnotacoesMaterial, setSalvandoAnotacoesMaterial] = useState(false)
   const [erroMaterial, setErroMaterial] = useState('')
 
 
@@ -951,7 +949,6 @@ function App() {
     navegarPagina('estudos')
     setAtividadeMaterialSelecionada(atividade)
     setMaterialEstudo(null)
-    setAnotacoesMaterial('')
     setErroMaterial('')
     setCarregandoMaterial(true)
     try {
@@ -962,7 +959,6 @@ function App() {
       const dados = await resposta.json()
       if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível consultar o material.')
       setMaterialEstudo(dados.material)
-      setAnotacoesMaterial(dados.material?.anotacoes || '')
     } catch (erro) {
       setErroMaterial(erro.message || 'Não foi possível consultar o material.')
     } finally {
@@ -990,40 +986,11 @@ function App() {
       const dados = await resposta.json()
       if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível gerar o material.')
       setMaterialEstudo(dados.material)
-      setAnotacoesMaterial(dados.material?.anotacoes || '')
       mostrarFeedback(dados.mensagem || 'Material salvo com sucesso.', 'sucesso')
     } catch (erro) {
       setErroMaterial(erro.message || 'Não foi possível gerar o material.')
     } finally {
       setGerandoMaterial(false)
-    }
-  }
-
-  const salvarAnotacoesMaterial = async () => {
-    if (!atividadeMaterialSelecionada) return
-    setSalvandoAnotacoesMaterial(true)
-    setErroMaterial('')
-    try {
-      const token = localStorage.getItem('token')
-      const resposta = await fetch(
-        `http://localhost:3001/atividades/${atividadeMaterialSelecionada.id}/material/anotacoes`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({ anotacoes: anotacoesMaterial })
-        }
-      )
-      const dados = await resposta.json()
-      if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível salvar as anotações.')
-      setMaterialEstudo(atual => atual ? { ...atual, anotacoes: dados.anotacoes } : atual)
-      mostrarFeedback('Anotações salvas com sucesso.', 'sucesso')
-    } catch (erro) {
-      setErroMaterial(erro.message || 'Não foi possível salvar as anotações.')
-    } finally {
-      setSalvandoAnotacoesMaterial(false)
     }
   }
 
@@ -3469,7 +3436,6 @@ function App() {
                         <button type="button" className="botao-fechar-material" onClick={() => {
                           setAtividadeMaterialSelecionada(null)
                           setMaterialEstudo(null)
-                          setAnotacoesMaterial('')
                           setErroMaterial('')
                         }}>Fechar</button>
                       </div>
@@ -3539,20 +3505,6 @@ function App() {
                             </div>
                           </section>
 
-                          <section className="secao-conteudo-aula anotacoes-material-estudo">
-                            <span className="rotulo-secao-material">06 · SEU REGISTRO</span>
-                            <h4>Minhas anotações</h4>
-                            <p>Guarde dúvidas, ideias e pontos importantes para revisar depois.</p>
-                            <textarea value={anotacoesMaterial} onChange={evento => setAnotacoesMaterial(evento.target.value)} maxLength={20000} rows={6} placeholder="Escreva suas anotações aqui..." />
-                            <div className="acoes-material-estudo">
-                              <button type="button" className="botao-gerar-material" onClick={salvarAnotacoesMaterial} disabled={salvandoAnotacoesMaterial}>
-                                {salvandoAnotacoesMaterial ? 'Salvando...' : 'Salvar anotações'}
-                              </button>
-                              <button type="button" className="botao-regenerar-material" onClick={gerarMaterialEstudo} disabled={gerandoMaterial}>
-                                {gerandoMaterial ? 'Atualizando...' : 'Gerar material novamente'}
-                              </button>
-                            </div>
-                          </section>
                         </div>
                       )}
                     </>
