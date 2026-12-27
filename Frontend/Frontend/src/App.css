@@ -3231,3 +3231,35 @@
 .botao-regenerar-material { min-height: 42px; margin-top: 18px; padding: 10px 15px; border: 1px solid #ded5e3; border-radius: 9px; background: #fff; color: #675477; font-size: 12px; font-weight: 700; cursor: pointer; }
 @media (max-width: 900px) { .estudos-layout { grid-template-columns: 1fr; } .grade-conteudos-estudo { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 600px) { .cabecalho-estudos { padding: 23px 20px; } .lista-conteudos-estudo, .painel-material-estudo { padding: 17px; } .grade-conteudos-estudo, .grade-exemplos-material { grid-template-columns: 1fr; } .cabecalho-material-estudo { flex-direction: column; } .cartao-conteudo-estudo button { grid-column: 1 / -1; width: 100%; } .acoes-material-estudo > button { width: 100%; } }
+
+
+/* Ajuda integrada: tour guiado, ajuda contextual e manual */
+.menu-ajuda { display: grid; gap: 8px; padding: 14px 16px; border-top: 1px solid rgba(117,100,127,.15); }
+.botao-menu-como-usar, .botao-menu-manual { width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid #e4dce7; border-radius: 10px; background: #fff; color: #594b63; font: inherit; font-size: 13px; font-weight: 700; text-align: left; cursor: pointer; }
+.botao-menu-como-usar { background: #75647f; border-color: #75647f; color: #fff; }
+.botao-menu-como-usar:hover { background: #594b63; }
+.botao-menu-manual:hover { background: #f5f1e9; }
+.botao-ajuda-contextual { padding: 8px 12px; border: 1px solid #ded5e3; border-radius: 9px; background: #f7f3f8; color: #594b63; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.tour-guia-overlay { position: fixed; inset: 0; z-index: 10000; background: rgba(35,29,39,.62); }
+.tour-guia-destaque { position: fixed; z-index: 10001; border: 3px solid #a2b3a0; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(35,29,39,.62), 0 0 0 5px rgba(162,179,160,.22); pointer-events: none; transition: all .2s ease; }
+.tour-guia-cartao { position: fixed; z-index: 10002; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(470px, calc(100vw - 28px)); padding: 22px; border: 1px solid #e5dce8; border-radius: 17px; background: #fffdfb; box-shadow: 0 18px 55px rgba(0,0,0,.22); }
+.tour-guia-progresso, .tour-guia-acoes, .tour-guia-acoes > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tour-guia-progresso { color: #75647f; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.tour-guia-cartao h2 { margin: 12px 0 7px; color: #594b63; font-size: 21px; }
+.tour-guia-cartao p { margin: 0 0 15px; color: #625d64; font-size: 13px; line-height: 1.65; }
+.tour-guia-cartao small { display: block; margin: -7px 0 12px; color: #77717a; }
+.tour-guia-acoes { padding-top: 12px; border-top: 1px solid #eee8ef; }
+.tour-guia-acoes button, .cabecalho-manual button { padding: 9px 13px; border: 1px solid #ded5e3; border-radius: 8px; background: white; color: #594b63; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.tour-guia-acoes button:disabled { opacity: .4; cursor: not-allowed; }
+.tour-guia-acoes .tour-guia-avancar, .cabecalho-manual button { background: #75647f; border-color: #75647f; color: white; }
+.tour-guia-acoes .tour-guia-pular { border: 0; padding-left: 0; color: #77717a; }
+.pagina-manual-usuario { display: grid; gap: 22px; }
+.cabecalho-manual { padding: 28px; border: 1px solid #e4dce7; border-radius: 17px; background: linear-gradient(120deg,#f3eef5,#fbf8f3); }
+.cabecalho-manual > span, .grade-manual-usuario article > span { color: #75647f; font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.cabecalho-manual h2 { margin: 8px 0; color: #594b63; font-size: 27px; }
+.cabecalho-manual p { max-width: 720px; color: #625d64; font-size: 13px; line-height: 1.7; }
+.grade-manual-usuario { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.grade-manual-usuario article { padding: 20px; border: 1px solid #e9e3eb; border-radius: 13px; background: #fff; }
+.grade-manual-usuario h3 { margin: 7px 0; color: #594b63; font-size: 16px; }
+.grade-manual-usuario p, .nota-manual-usuario { color: #6d6870; font-size: 12px; line-height: 1.7; }
+@media(max-width:650px) { .grade-manual-usuario { grid-template-columns: 1fr; } .tour-guia-cartao { padding: 18px; } .botao-ajuda-contextual { display:none; } }
