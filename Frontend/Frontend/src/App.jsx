@@ -89,6 +89,7 @@ function TourGuiado({ indice, onProximo, onAnterior, onFechar }) {
 
   useEffect(() => {
     let ativo = true
+    setPosicao(null)
     const localizar = () => {
       const elemento = document.querySelector(etapa.alvo)
       if (!elemento) return
