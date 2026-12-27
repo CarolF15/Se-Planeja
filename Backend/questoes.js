@@ -3,90 +3,107 @@
  // CONFIGURAÇÃO E IMPORTAÇÕES
  // ==========================================
 
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 
-const { GoogleGenAI } = require('@google/genai');
-
-// Inicializa o Gemini usando a chave do arquivo .env.
-const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY
-});
-
+const URL_GROQ = 'https://api.groq.com/openai/v1/chat/completions';
+const MODELO_GROQ = 'openai/gpt-oss-20b';
 
 // ==========================================
-// FUNÇÃO PARA GERAR QUESTÕES
+// FUNÇÃO PARA GERAR QUESTÕES COM GROQ
 // ==========================================
 
 async function gerarQuestoes(materia, conteudo) {
-
-    // Verifica se os dados necessários foram informados.
     if (!materia || !conteudo) {
         throw new Error('Informe a matéria e o conteúdo para gerar as questões.');
     }
 
-    // Monta as instruções que serão enviadas ao Gemini.
+    const chave = process.env.GROQ_API_KEY;
+    if (!chave) throw new Error('A chave GROQ_API_KEY não está configurada.');
+
     const prompt = `
-        Você é um assistente de estudos do sistema Se Planeja.
+Crie exatamente cinco questões de múltipla escolha em português, com quatro alternativas (A, B, C e D),
+somente uma resposta correta por questão e uma explicação didática.
+As questões devem avaliar compreensão e aplicação do conteúdo, sem cobrar assuntos que não aparecem no material.
+Varie a posição da resposta correta. Não use "todas as alternativas" ou "nenhuma das alternativas".
+Matéria: ${materia}
+Material estudado:
+${conteudo}
 
-        Crie exatamente 5 questões de múltipla escolha para uma estudante,
-        considerando qualquer área de conhecimento indicada na matéria e no conteúdo.
-        Não presuma que o tema pertence à tecnologia ou a uma área específica.
+Retorne JSON com a chave "questoes". Cada questão deve conter:
+"enunciado", "alternativas" (objeto com A, B, C e D), "resposta_correta" (A/B/C/D) e "explicacao".
+`;
 
-        Matéria: ${materia}
-        Conteúdo: ${conteudo}
-
-        Regras:
-        1. Cada questão deve ter quatro alternativas: A, B, C e D.
-        2. Deve existir apenas uma resposta correta por questão.
-        3. As questões devem avaliar a compreensão do conteúdo.
-        4. A dificuldade deve ser adequada ao conteúdo informado.
-        5. Inclua uma explicação clara para cada resposta correta.
-
-        Retorne somente um JSON válido, neste formato:
-
-        {
-            "questoes": [
-                {
-                    "enunciado": "Texto da questão",
-                    "alternativas": {
-                        "A": "Alternativa A",
-                        "B": "Alternativa B",
-                        "C": "Alternativa C",
-                        "D": "Alternativa D"
-                    },
-                    "resposta_correta": "A",
-                    "explicacao": "Explicação da resposta"
-                }
-            ]
-        }
-    `;
-
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
     try {
-
-        // Envia a solicitação ao Gemini.
-        const resposta = await ai.models.generateContent({
-            model: 'gemini-3.8-flash',
-            contents: prompt,
-            config: {
-                responseMimeType: 'application/json'
-            }
+        const resposta = await fetch(URL_GROQ, {
+            method: 'POST',
+            headers: {
+                Authorization: `Bearer ${chave}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                model: MODELO_GROQ,
+                messages: [
+                    { role: 'system', content: 'Responda exclusivamente com JSON válido, sem markdown.' },
+                    { role: 'user', content: prompt }
+                ],
+                response_format: { type: 'json_object' },
+                temperature: 0.3
+            }),
+            signal: controller.signal
         });
 
-        // Converte o texto JSON retornado em objeto JavaScript.
-        const resultado = JSON.parse(resposta.text);
-
-        // Confere se o Gemini retornou uma lista de questões.
-        if (!Array.isArray(resultado.questoes) || resultado.questoes.length !== 5) {
-            throw new Error('O Gemini não retornou exatamente 5 questões.');
+        if (!resposta.ok) {
+            const erro = new Error(`A API Groq respondeu com HTTP ${resposta.status}.`);
+            erro.status = resposta.status;
+            throw erro;
         }
 
-        return resultado.questoes;
+        const dados = await resposta.json();
+        const texto = dados?.choices?.[0]?.message?.content;
+        if (typeof texto !== 'string' || !texto.trim()) {
+            throw new Error('A Groq retornou questões vazias.');
+        }
 
-    } catch (erro) {
+        let resultado;
+        try {
+            resultado = JSON.parse(texto);
+        } catch {
+            throw new Error('A Groq retornou questões em formato inválido.');
+        }
 
-        console.error('Erro ao gerar questões:', erro.message);
+        if (!Array.isArray(resultado?.questoes) || resultado.questoes.length !== 5) {
+            throw new Error('A Groq não retornou exatamente cinco questões.');
+        }
 
-        throw erro;
+        return resultado.questoes.map(questao => {
+            if (
+                !questao || typeof questao.enunciado !== 'string' || !questao.enunciado.trim() ||
+                !questao.alternativas || typeof questao.alternativas !== 'object' ||
+                !['A', 'B', 'C', 'D'].every(letra =>
+                    typeof questao.alternativas[letra] === 'string' &&
+                    questao.alternativas[letra].trim()
+                ) ||
+                !['A', 'B', 'C', 'D'].includes(questao.resposta_correta) ||
+                typeof questao.explicacao !== 'string' || !questao.explicacao.trim()
+            ) {
+                throw new Error('A Groq retornou uma questão em formato inválido.');
+            }
+            return {
+                enunciado: questao.enunciado.trim(),
+                alternativas: {
+                    A: questao.alternativas.A.trim(),
+                    B: questao.alternativas.B.trim(),
+                    C: questao.alternativas.C.trim(),
+                    D: questao.alternativas.D.trim()
+                },
+                resposta_correta: questao.resposta_correta,
+                explicacao: questao.explicacao.trim()
+            };
+        });
+    } finally {
+        clearTimeout(timeout);
     }
 }
 
