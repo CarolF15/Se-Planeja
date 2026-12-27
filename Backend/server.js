@@ -3,7 +3,7 @@
 // ==========================================
 
 // Carrega as variáveis de ambiente do arquivo .env.
-require('dotenv').config();
+require('dotenv').config({ path: require('path').join(__dirname, '.env') });
 
 // Importa o Express.
 const express = require('express');
