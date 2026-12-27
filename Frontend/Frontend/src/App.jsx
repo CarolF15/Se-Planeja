@@ -1480,7 +1480,8 @@ function App() {
           }))]
         })))
       }
-     setDisponibilidade(dados.disponibilidade)
+
+      return dados.disponibilidade
 
     } catch (erro) {
       console.error('Erro ao conectar com o servidor:', erro)
