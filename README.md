@@ -84,10 +84,19 @@ Mais do que organizar tarefas, a proposta é ajudar cada estudante a reconhecer 
 
 ---
 
-## 📘 Documentação
+## 📘 Ajuda e documentação
 
-- [Manual de uso](MANUAL_DO_USUARIO.md): orientações para cadastro, planejamento, estudos, práticas e acompanhamento.
-- [Roteiro do pitch](docs/ROTEIRO_PITCH.md): estrutura de apresentação de até cinco minutos e checklist de gravação.
+A aplicação oferece três formas complementares de orientação:
+
+- **Tour guiado:** botão **Como usar** no menu lateral. Percorre as áreas reais do sistema, destaca a aba correspondente e explica sua finalidade.
+- **Ajuda contextual:** botão **Como usar esta área** no cabeçalho do ambiente autenticado, para abrir a orientação da seção atual.
+- **Manual dentro do aplicativo:** opção **Manual do usuário** no menu lateral, com instruções organizadas por funcionalidade.
+
+Documentação complementar:
+- [Manual completo em Markdown](MANUAL_DO_USUARIO.md).
+- [Roteiro do pitch](docs/ROTEIRO_PITCH.md): estrutura de apresentação e checklist de gravação.
+
+O tour é uma orientação visual: a usuária continua responsável por executar as ações na plataforma.
 
 ## 🚀 Executar localmente
 
@@ -122,6 +131,8 @@ PORT=3001
 Use os valores do seu ambiente. Não publique o arquivo `.env` nem compartilhe chaves ou senhas.
 
 4. Crie o banco PostgreSQL e execute os arquivos de migração necessários, incluindo `Backend/migrations/20261227_create_materiais_estudo.sql`, no banco utilizado pelo projeto.
+
+> **Importante sobre o banco:** o GitHub versiona o código e os arquivos SQL de estrutura/migração, mas não sincroniza nem salva automaticamente os registros do PostgreSQL local. Faça backups periódicos do banco (por exemplo, com `pg_dump`) e guarde-os em local privado e seguro. Não publique dumps com dados pessoais, senhas, tokens ou informações de usuárias no repositório.
 5. Inicie o servidor:
 
 ```bash
