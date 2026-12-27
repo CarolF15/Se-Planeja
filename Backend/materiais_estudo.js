@@ -22,8 +22,13 @@ async function gerarMaterialEstudo({
     const prompt = `
 Responda exclusivamente com JSON válido, sem markdown.
 Você é uma professora e designer instrucional do Se Planeja.
-Crie um material didático em português, claro, correto e adequado ao nível informado.
+Crie uma aula didática completa em português, clara, correta e adequada ao nível informado.
 A matéria pode ser de qualquer área. Ensine somente os assuntos descritos no conteúdo da atividade.
+A explicação NÃO pode ser uma frase genérica, instrução, resumo curto ou texto de preenchimento.
+Escreva uma aula real, com pelo menos 5 parágrafos substanciais, explicando conceitos, contexto,
+funcionamento, etapas ou fundamentos do assunto. Use subtítulos e listas quando ajudarem.
+Defina termos importantes, conecte os conceitos e explique por que cada ponto importa.
+Adapte a profundidade ao nível da estudante e ao tempo estimado, sem repetir o roteiro como se fosse aula.
 Não invente fatos, referências bibliográficas, instituições ou URLs. Quando não souber uma URL oficial com segurança,
 deixe "url" como string vazia e informe um termo de busca útil em "como_encontrar".
 As referências devem priorizar documentação oficial, universidades, instituições reconhecidas e materiais educacionais confiáveis.
@@ -38,7 +43,7 @@ ${conteudo}
 
 Retorne somente JSON com esta estrutura:
 {
-  "explicacao": "Aula organizada em texto, com subtítulos quando útil.",
+  "explicacao": "Escreva aqui a aula completa, com explicações desenvolvidas e exemplos contextualizados; nunca repita esta instrução.",
   "objetivos": ["objetivo de aprendizagem"],
   "exemplos": [{"titulo":"Exemplo","descricao":"Explicação do exemplo"}],
   "resumo": "Síntese dos pontos essenciais.",
@@ -101,6 +106,8 @@ Inclua de 3 a 6 objetivos, 2 a 4 exemplos e 2 a 5 referências.
         if (
             !material || typeof material !== 'object' || Array.isArray(material) ||
             !textoValido(material.explicacao) ||
+            material.explicacao.trim().length < 500 ||
+            /aula organizada em texto|escreva aqui a aula completa|subtítulos quando útil/i.test(material.explicacao) ||
             !textoValido(material.resumo, 10000) ||
             !Array.isArray(material.objetivos) || material.objetivos.length < 1 ||
             !Array.isArray(material.exemplos) || material.exemplos.length < 1 ||
