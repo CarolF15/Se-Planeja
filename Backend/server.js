@@ -32,6 +32,7 @@ const {
     gerarConteudoEstudo,
     gerarAtividadesSugeridas
 } = require('./questoes');
+const { gerarMaterialEstudo } = require('./materiais_estudo');
 
 // Cria a aplicação Express.
 const app = express();
@@ -2328,6 +2329,144 @@ app.post('/atividades/planejamento/sugerir', autenticarToken, async (req, res) =
         return res.status(500).json({
             mensagem: 'Não foi possível preparar as sugestões de atividades.'
         });
+    }
+});
+
+// ==========================================
+// CONSULTAR, GERAR E SALVAR MATERIAL DE ESTUDO
+// ==========================================
+
+async function buscarAtividadeDaUsuaria(atividadeId, usuarioId) {
+    return pool.query(
+        `SELECT atividades.id, atividades.titulo, atividades.conteudo,
+                materias.nome AS materia_nome,
+                materias.objetivo AS materia_objetivo,
+                materias.nivel AS materia_nivel
+         FROM atividades
+         INNER JOIN materias ON materias.id = atividades.materia_id
+         WHERE atividades.id = $1
+           AND materias.usuario_id = $2
+           AND atividades.usuario_id = $2
+           AND atividades.arquivada_em IS NULL`,
+        [atividadeId, usuarioId]
+    );
+}
+
+app.get('/atividades/:id/material', autenticarToken, async (req, res) => {
+    try {
+        const atividadeId = Number(req.params.id);
+        if (!Number.isInteger(atividadeId) || atividadeId <= 0) {
+            return res.status(400).json({ mensagem: 'ID da atividade inválido.' });
+        }
+        const atividade = await buscarAtividadeDaUsuaria(atividadeId, req.usuario.id);
+        if (!atividade.rows.length) {
+            return res.status(404).json({ mensagem: 'Atividade não encontrada.' });
+        }
+        const resultado = await pool.query(
+            `SELECT id, atividade_id, explicacao, objetivos, exemplos,
+                    resumo, referencias, anotacoes, gerado_em, atualizado_em
+             FROM materiais_estudo
+             WHERE atividade_id = $1 AND usuario_id = $2`,
+            [atividadeId, req.usuario.id]
+        );
+        return res.status(200).json({ material: resultado.rows[0] || null });
+    } catch (erro) {
+        console.error('Erro ao consultar material de estudo:', erro);
+        return res.status(500).json({ mensagem: 'Não foi possível consultar o material de estudo.' });
+    }
+});
+
+app.post('/atividades/:id/material/gerar', autenticarToken, async (req, res) => {
+    try {
+        const atividadeId = Number(req.params.id);
+        if (!Number.isInteger(atividadeId) || atividadeId <= 0) {
+            return res.status(400).json({ mensagem: 'ID da atividade inválido.' });
+        }
+        const atividade = await buscarAtividadeDaUsuaria(atividadeId, req.usuario.id);
+        if (!atividade.rows.length) {
+            return res.status(404).json({ mensagem: 'Atividade não encontrada.' });
+        }
+        const dadosAtividade = atividade.rows[0];
+        if (!dadosAtividade.conteudo || !dadosAtividade.conteudo.trim()) {
+            return res.status(400).json({
+                mensagem: 'Adicione o roteiro de estudo à atividade antes de gerar o material.'
+            });
+        }
+
+        const material = await gerarMaterialEstudo({
+            titulo: dadosAtividade.titulo,
+            conteudo: dadosAtividade.conteudo,
+            nomeMateria: dadosAtividade.materia_nome,
+            objetivoMateria: dadosAtividade.materia_objetivo,
+            nivelMateria: dadosAtividade.materia_nivel
+        });
+
+        const salvo = await pool.query(
+            `INSERT INTO materiais_estudo
+                (atividade_id, usuario_id, explicacao, objetivos, exemplos, resumo, referencias)
+             VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7::jsonb)
+             ON CONFLICT (atividade_id) DO UPDATE SET
+                explicacao = EXCLUDED.explicacao,
+                objetivos = EXCLUDED.objetivos,
+                exemplos = EXCLUDED.exemplos,
+                resumo = EXCLUDED.resumo,
+                referencias = EXCLUDED.referencias,
+                atualizado_em = NOW()
+             WHERE materiais_estudo.usuario_id = EXCLUDED.usuario_id
+             RETURNING id, atividade_id, explicacao, objetivos, exemplos,
+                       resumo, referencias, anotacoes, gerado_em, atualizado_em`,
+            [
+                atividadeId, req.usuario.id, material.explicacao,
+                JSON.stringify(material.objetivos), JSON.stringify(material.exemplos),
+                material.resumo, JSON.stringify(material.referencias)
+            ]
+        );
+        if (!salvo.rows.length) {
+            return res.status(409).json({ mensagem: 'Não foi possível salvar o material desta atividade.' });
+        }
+        return res.status(201).json({
+            mensagem: 'Material de estudo gerado e salvo com sucesso.',
+            material: salvo.rows[0]
+        });
+    } catch (erro) {
+        console.error('Erro ao gerar material de estudo:', erro);
+        return res.status(502).json({
+            mensagem: 'Não foi possível gerar o material agora. Tente novamente.'
+        });
+    }
+});
+
+app.put('/atividades/:id/material/anotacoes', autenticarToken, async (req, res) => {
+    try {
+        const atividadeId = Number(req.params.id);
+        const anotacoes = req.body?.anotacoes;
+        if (
+            !Number.isInteger(atividadeId) || atividadeId <= 0 ||
+            typeof anotacoes !== 'string' || anotacoes.length > 20000
+        ) {
+            return res.status(400).json({ mensagem: 'Informe anotações válidas (até 20.000 caracteres).' });
+        }
+        const atividade = await buscarAtividadeDaUsuaria(atividadeId, req.usuario.id);
+        if (!atividade.rows.length) {
+            return res.status(404).json({ mensagem: 'Atividade não encontrada.' });
+        }
+        const salvo = await pool.query(
+            `UPDATE materiais_estudo
+             SET anotacoes = $1, atualizado_em = NOW()
+             WHERE atividade_id = $2 AND usuario_id = $3
+             RETURNING anotacoes, atualizado_em`,
+            [anotacoes, atividadeId, req.usuario.id]
+        );
+        if (!salvo.rows.length) {
+            return res.status(404).json({ mensagem: 'Gere o material de estudo antes de salvar anotações.' });
+        }
+        return res.status(200).json({
+            mensagem: 'Anotações salvas com sucesso.',
+            ...salvo.rows[0]
+        });
+    } catch (erro) {
+        console.error('Erro ao salvar anotações:', erro);
+        return res.status(500).json({ mensagem: 'Não foi possível salvar as anotações.' });
     }
 });
 
