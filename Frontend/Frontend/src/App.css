@@ -3227,8 +3227,6 @@
 .referencias-material-estudo article strong { color: #594b63; font-size: 13px; }
 .referencias-material-estudo article p { margin: 6px 0 0; color: #6d6870; font-size: 12px; line-height: 1.6; }
 .referencias-material-estudo a { display: inline-block; margin-top: 9px; color: #675477; font-size: 12px; font-weight: 700; }
-.anotacoes-material-estudo > p { margin: -4px 0 12px; color: #77717a; font-size: 12px; }
-.anotacoes-material-estudo textarea { width: 100%; min-height: 135px; padding: 13px; border: 1px solid #ded7e1; border-radius: 10px; background: #fffdfa; color: #403b43; font: inherit; font-size: 13px; line-height: 1.6; resize: vertical; }
 .acoes-material-estudo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .botao-regenerar-material { min-height: 42px; margin-top: 18px; padding: 10px 15px; border: 1px solid #ded5e3; border-radius: 9px; background: #fff; color: #675477; font-size: 12px; font-weight: 700; cursor: pointer; }
 @media (max-width: 900px) { .estudos-layout { grid-template-columns: 1fr; } .grade-conteudos-estudo { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); } }
