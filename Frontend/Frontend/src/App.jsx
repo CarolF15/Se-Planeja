@@ -178,6 +178,16 @@ function App() {
   // Identifica se estamos cadastrando ou editando uma atividade.
   const [atividadeEmEdicao, setAtividadeEmEdicao] = useState(null)
 
+  // Material didático persistido de cada atividade.
+  const [atividadeMaterialSelecionada, setAtividadeMaterialSelecionada] = useState(null)
+  const [materialEstudo, setMaterialEstudo] = useState(null)
+  const [carregandoMaterial, setCarregandoMaterial] = useState(false)
+  const [gerandoMaterial, setGerandoMaterial] = useState(false)
+  const [anotacoesMaterial, setAnotacoesMaterial] = useState('')
+  const [salvandoAnotacoesMaterial, setSalvandoAnotacoesMaterial] = useState(false)
+  const [erroMaterial, setErroMaterial] = useState('')
+
+
   // Controla a exibição do formulário.
   const [mostrarFormularioAtividade, setMostrarFormularioAtividade] = useState(false)
 
@@ -934,6 +944,85 @@ function App() {
       console.error('Erro ao arquivar atividade:', erro)
       mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
       return false
+    }
+  }
+
+  const abrirMaterialEstudo = async atividade => {
+    setAtividadeMaterialSelecionada(atividade)
+    setMaterialEstudo(null)
+    setAnotacoesMaterial('')
+    setErroMaterial('')
+    setCarregandoMaterial(true)
+    try {
+      const token = localStorage.getItem('token')
+      const resposta = await fetch(`http://localhost:3001/atividades/${atividade.id}/material`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      const dados = await resposta.json()
+      if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível consultar o material.')
+      setMaterialEstudo(dados.material)
+      setAnotacoesMaterial(dados.material?.anotacoes || '')
+    } catch (erro) {
+      setErroMaterial(erro.message || 'Não foi possível consultar o material.')
+    } finally {
+      setCarregandoMaterial(false)
+    }
+  }
+
+  const gerarMaterialEstudo = async () => {
+    if (!atividadeMaterialSelecionada) return
+    setGerandoMaterial(true)
+    setErroMaterial('')
+    try {
+      const token = localStorage.getItem('token')
+      const resposta = await fetch(
+        `http://localhost:3001/atividades/${atividadeMaterialSelecionada.id}/material/gerar`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({})
+        }
+      )
+      const dados = await resposta.json()
+      if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível gerar o material.')
+      setMaterialEstudo(dados.material)
+      setAnotacoesMaterial(dados.material?.anotacoes || '')
+      mostrarFeedback(dados.mensagem || 'Material salvo com sucesso.', 'sucesso')
+    } catch (erro) {
+      setErroMaterial(erro.message || 'Não foi possível gerar o material.')
+    } finally {
+      setGerandoMaterial(false)
+    }
+  }
+
+  const salvarAnotacoesMaterial = async () => {
+    if (!atividadeMaterialSelecionada) return
+    setSalvandoAnotacoesMaterial(true)
+    setErroMaterial('')
+    try {
+      const token = localStorage.getItem('token')
+      const resposta = await fetch(
+        `http://localhost:3001/atividades/${atividadeMaterialSelecionada.id}/material/anotacoes`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ anotacoes: anotacoesMaterial })
+        }
+      )
+      const dados = await resposta.json()
+      if (!resposta.ok) throw new Error(dados.mensagem || 'Não foi possível salvar as anotações.')
+      setMaterialEstudo(atual => atual ? { ...atual, anotacoes: dados.anotacoes } : atual)
+      mostrarFeedback('Anotações salvas com sucesso.', 'sucesso')
+    } catch (erro) {
+      setErroMaterial(erro.message || 'Não foi possível salvar as anotações.')
+    } finally {
+      setSalvandoAnotacoesMaterial(false)
     }
   }
 
@@ -3158,6 +3247,12 @@ function App() {
                             <div className="card-atividade-acoes">
                               <button
                                 type="button"
+                                onClick={() => abrirMaterialEstudo(atividade)}
+                              >
+                                Material de estudo
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => abrirEdicaoAtividade(atividade)}
                               >
                                 Editar
@@ -3179,6 +3274,96 @@ function App() {
                   </div>
                 )}
               </section>
+
+              {atividadeMaterialSelecionada && (
+                <section className="painel-material-estudo" aria-labelledby="titulo-material-estudo">
+                  <div className="cabecalho-bloco-atividades">
+                    <div>
+                      <h3 id="titulo-material-estudo">Material de estudo</h3>
+                      <p>{atividadeMaterialSelecionada.titulo}</p>
+                    </div>
+                    <button type="button" onClick={() => {
+                      setAtividadeMaterialSelecionada(null)
+                      setMaterialEstudo(null)
+                      setErroMaterial('')
+                    }}>
+                      Fechar material
+                    </button>
+                  </div>
+
+                  {carregandoMaterial && <p>Consultando material salvo...</p>}
+                  {erroMaterial && <p className="mensagem-erro" role="alert">{erroMaterial}</p>}
+
+                  {!carregandoMaterial && !materialEstudo && (
+                    <div>
+                      <p>Esta atividade ainda não possui material didático salvo.</p>
+                      <p>A IA vai preparar uma explicação, objetivos, exemplos, resumo e indicações de estudo. O material ficará salvo para consultas futuras.</p>
+                      <button type="button" onClick={gerarMaterialEstudo} disabled={gerandoMaterial}>
+                        {gerandoMaterial ? 'Preparando material...' : 'Gerar material de estudo'}
+                      </button>
+                    </div>
+                  )}
+
+                  {materialEstudo && (
+                    <div className="conteudo-material-estudo">
+                      <h4>Explicação</h4>
+                      <div className="texto-material-estudo">{materialEstudo.explicacao}</div>
+
+                      <h4>O que você vai aprender</h4>
+                      <ul>
+                        {(materialEstudo.objetivos || []).map((objetivo, indice) => (
+                          <li key={indice}>{objetivo}</li>
+                        ))}
+                      </ul>
+
+                      <h4>Exemplos</h4>
+                      {(materialEstudo.exemplos || []).map((exemplo, indice) => (
+                        <article className="exemplo-material-estudo" key={indice}>
+                          <strong>{exemplo.titulo}</strong>
+                          <p>{exemplo.descricao}</p>
+                        </article>
+                      ))}
+
+                      <h4>Resumo</h4>
+                      <div className="texto-material-estudo">{materialEstudo.resumo}</div>
+
+                      <h4>Onde continuar estudando</h4>
+                      <div className="referencias-material-estudo">
+                        {(materialEstudo.referencias || []).map((referencia, indice) => (
+                          <article key={indice}>
+                            <strong>{referencia.titulo}</strong>
+                            {referencia.instituicao && <p>{referencia.instituicao}</p>}
+                            {referencia.url && (
+                              <a href={referencia.url} target="_blank" rel="noopener noreferrer">
+                                Acessar referência
+                              </a>
+                            )}
+                            {referencia.como_encontrar && (
+                              <p>Pesquise por: {referencia.como_encontrar}</p>
+                            )}
+                            {referencia.motivo && <p>{referencia.motivo}</p>}
+                          </article>
+                        ))}
+                      </div>
+
+                      <h4>Minhas anotações</h4>
+                      <textarea
+                        value={anotacoesMaterial}
+                        onChange={evento => setAnotacoesMaterial(evento.target.value)}
+                        maxLength={20000}
+                        rows={6}
+                        placeholder="Registre dúvidas, ideias e pontos importantes deste estudo..."
+                      />
+                      <button type="button" onClick={salvarAnotacoesMaterial} disabled={salvandoAnotacoesMaterial}>
+                        {salvandoAnotacoesMaterial ? 'Salvando...' : 'Salvar anotações'}
+                      </button>
+                      <button type="button" onClick={gerarMaterialEstudo} disabled={gerandoMaterial}>
+                        {gerandoMaterial ? 'Atualizando...' : 'Gerar material novamente'}
+                      </button>
+                    </div>
+                  )}
+                </section>
+              )}
 
               <section className="cadastro-manual">
                 <div className="cabecalho-bloco-atividades">
