@@ -84,8 +84,77 @@ Mais do que organizar tarefas, a proposta é ajudar cada estudante a reconhecer 
 
 ---
 
+## 📘 Documentação
+
+- [Manual de uso](MANUAL_DO_USUARIO.md): orientações para cadastro, planejamento, estudos, práticas e acompanhamento.
+- [Roteiro do pitch](docs/ROTEIRO_PITCH.md): estrutura de apresentação de até cinco minutos e checklist de gravação.
+
+## 🚀 Executar localmente
+
+### Pré-requisitos
+
+- Node.js compatível com Vite 8.
+- PostgreSQL.
+- Uma chave de API da Groq para os recursos de inteligência artificial.
+
+### Backend
+
+1. Abra o terminal na pasta `Backend`.
+2. Instale as dependências:
+
+```bash
+npm install
+```
+
+3. Crie o arquivo `.env` dentro de `Backend`, usando as variáveis abaixo:
+
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=nome_do_banco
+DB_USER=usuario_do_banco
+DB_PASSWORD=sua_senha
+GROQ_API_KEY=sua_chave_groq
+JWT_SECRET=gere_um_segredo_forte
+PORT=3001
+```
+
+Use os valores do seu ambiente. Não publique o arquivo `.env` nem compartilhe chaves ou senhas.
+
+4. Crie o banco PostgreSQL e execute os arquivos de migração necessários, incluindo `Backend/migrations/20261227_create_materiais_estudo.sql`, no banco utilizado pelo projeto.
+5. Inicie o servidor:
+
+```bash
+node server.js
+```
+
+O backend será iniciado na porta configurada (por padrão, 3001).
+
+### Frontend
+
+1. Em outro terminal, acesse `Frontend/Frontend`.
+2. Instale as dependências:
+
+```bash
+npm install
+```
+
+3. Inicie o ambiente de desenvolvimento:
+
+```bash
+npm run dev
+```
+
+O Vite exibirá o endereço local para abrir no navegador. Para validar a compilação de produção:
+
+```bash
+npm run build
+```
+
+> O endereço da API está configurado no frontend para o ambiente local. Para publicar em outro domínio, configure a URL da API para o ambiente de produção antes do deploy.
+
 ## 🚧 Status do Projeto
 
-Em desenvolvimento.
+Em fase de validação e preparação para demonstração. Consulte o manual e o roteiro do pitch antes de utilizar a aplicação.
 
 ---
