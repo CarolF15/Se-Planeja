@@ -2367,6 +2367,7 @@ function App() {
 
             <button
               type="button"
+              data-tour="painel"
               className={`menu-item ${paginaAtiva === 'painel' ? 'ativo' : ''}`}
               onClick={() => navegarPagina('painel')}
             >
@@ -2376,6 +2377,7 @@ function App() {
 
             <button
               type="button"
+              data-tour="materias"
               className={`menu-item ${paginaAtiva === 'materias' ? 'ativo' : ''}`}
               onClick={() => navegarPagina('materias')}
             >
@@ -2385,6 +2387,7 @@ function App() {
 
             <button
               type="button"
+              data-tour="atividades"
               className={`menu-item ${paginaAtiva === 'atividades' ? 'ativo' : ''}`}
               onClick={() => navegarPagina('atividades')}
             >
@@ -2394,6 +2397,7 @@ function App() {
 
             <button
               type="button"
+              data-tour="estudos"
               className={`menu-item ${paginaAtiva === 'estudos' ? 'ativo' : ''}`}
               onClick={() => navegarPagina('estudos')}
             >
@@ -2403,6 +2407,7 @@ function App() {
 
             <button
               type="button"
+              data-tour="cronograma"
               className={`menu-item ${paginaAtiva === 'cronograma' ? 'ativo' : ''}`}
               onClick={() => navegarPagina('cronograma')}
             >
@@ -2412,6 +2417,7 @@ function App() {
 
             <button
               type="button"
+              data-tour="exercicios"
               className={`menu-item ${paginaAtiva === 'exercicios' ? 'ativo' : ''}`}
               onClick={() => navegarPagina('exercicios')}
             >
@@ -2421,6 +2427,7 @@ function App() {
 
             <button
               type="button"
+              data-tour="progresso"
               className={`menu-item ${paginaAtiva === 'progresso' ? 'ativo' : ''}`}
               onClick={() => navegarPagina('progresso')}
             >
