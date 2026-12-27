@@ -948,6 +948,7 @@ function App() {
   }
 
   const abrirMaterialEstudo = async atividade => {
+    navegarPagina('estudos')
     setAtividadeMaterialSelecionada(atividade)
     setMaterialEstudo(null)
     setAnotacoesMaterial('')
@@ -2343,6 +2344,15 @@ function App() {
 
             <button
               type="button"
+              className={`menu-item ${paginaAtiva === 'estudos' ? 'ativo' : ''}`}
+              onClick={() => navegarPagina('estudos')}
+            >
+              <span>▣</span>
+              Meu espaço de estudos
+            </button>
+
+            <button
+              type="button"
               className={`menu-item ${paginaAtiva === 'cronograma' ? 'ativo' : ''}`}
               onClick={() => navegarPagina('cronograma')}
             >
@@ -3275,96 +3285,6 @@ function App() {
                 )}
               </section>
 
-              {atividadeMaterialSelecionada && (
-                <section className="painel-material-estudo" aria-labelledby="titulo-material-estudo">
-                  <div className="cabecalho-bloco-atividades">
-                    <div>
-                      <h3 id="titulo-material-estudo">Material de estudo</h3>
-                      <p>{atividadeMaterialSelecionada.titulo}</p>
-                    </div>
-                    <button type="button" onClick={() => {
-                      setAtividadeMaterialSelecionada(null)
-                      setMaterialEstudo(null)
-                      setErroMaterial('')
-                    }}>
-                      Fechar material
-                    </button>
-                  </div>
-
-                  {carregandoMaterial && <p>Consultando material salvo...</p>}
-                  {erroMaterial && <p className="mensagem-erro" role="alert">{erroMaterial}</p>}
-
-                  {!carregandoMaterial && !materialEstudo && (
-                    <div>
-                      <p>Esta atividade ainda não possui material didático salvo.</p>
-                      <p>A IA vai preparar uma explicação, objetivos, exemplos, resumo e indicações de estudo. O material ficará salvo para consultas futuras.</p>
-                      <button type="button" onClick={gerarMaterialEstudo} disabled={gerandoMaterial}>
-                        {gerandoMaterial ? 'Preparando material...' : 'Gerar material de estudo'}
-                      </button>
-                    </div>
-                  )}
-
-                  {materialEstudo && (
-                    <div className="conteudo-material-estudo">
-                      <h4>Explicação</h4>
-                      <div className="texto-material-estudo">{materialEstudo.explicacao}</div>
-
-                      <h4>O que você vai aprender</h4>
-                      <ul>
-                        {(materialEstudo.objetivos || []).map((objetivo, indice) => (
-                          <li key={indice}>{objetivo}</li>
-                        ))}
-                      </ul>
-
-                      <h4>Exemplos</h4>
-                      {(materialEstudo.exemplos || []).map((exemplo, indice) => (
-                        <article className="exemplo-material-estudo" key={indice}>
-                          <strong>{exemplo.titulo}</strong>
-                          <p>{exemplo.descricao}</p>
-                        </article>
-                      ))}
-
-                      <h4>Resumo</h4>
-                      <div className="texto-material-estudo">{materialEstudo.resumo}</div>
-
-                      <h4>Onde continuar estudando</h4>
-                      <div className="referencias-material-estudo">
-                        {(materialEstudo.referencias || []).map((referencia, indice) => (
-                          <article key={indice}>
-                            <strong>{referencia.titulo}</strong>
-                            {referencia.instituicao && <p>{referencia.instituicao}</p>}
-                            {referencia.url && (
-                              <a href={referencia.url} target="_blank" rel="noopener noreferrer">
-                                Acessar referência
-                              </a>
-                            )}
-                            {referencia.como_encontrar && (
-                              <p>Pesquise por: {referencia.como_encontrar}</p>
-                            )}
-                            {referencia.motivo && <p>{referencia.motivo}</p>}
-                          </article>
-                        ))}
-                      </div>
-
-                      <h4>Minhas anotações</h4>
-                      <textarea
-                        value={anotacoesMaterial}
-                        onChange={evento => setAnotacoesMaterial(evento.target.value)}
-                        maxLength={20000}
-                        rows={6}
-                        placeholder="Registre dúvidas, ideias e pontos importantes deste estudo..."
-                      />
-                      <button type="button" onClick={salvarAnotacoesMaterial} disabled={salvandoAnotacoesMaterial}>
-                        {salvandoAnotacoesMaterial ? 'Salvando...' : 'Salvar anotações'}
-                      </button>
-                      <button type="button" onClick={gerarMaterialEstudo} disabled={gerandoMaterial}>
-                        {gerandoMaterial ? 'Atualizando...' : 'Gerar material novamente'}
-                      </button>
-                    </div>
-                  )}
-                </section>
-              )}
-
               <section className="cadastro-manual">
                 <div className="cabecalho-bloco-atividades">
                   <div>
@@ -3482,6 +3402,163 @@ function App() {
                   </form>
                 )}
               </section>
+            </section>
+          )}
+
+          {paginaAtiva === 'estudos' && (
+            <section className="dashboard-secao secao-estudos" aria-labelledby="titulo-espaco-estudos">
+              <header className="cabecalho-estudos">
+                <div>
+                  <span className="etiqueta-estudos">SEU AMBIENTE DE APRENDIZAGEM</span>
+                  <h2 id="titulo-espaco-estudos">Meu espaço de estudos</h2>
+                  <p>Escolha um conteúdo do seu plano, estude no seu ritmo e registre o que aprendeu.</p>
+                </div>
+              </header>
+
+              <div className="estudos-layout">
+                <section className="lista-conteudos-estudo" aria-labelledby="titulo-conteudos-estudo">
+                  <div className="titulo-lista-estudos">
+                    <div>
+                      <h3>Seus conteúdos</h3>
+                      <p>Os materiais ficam vinculados às atividades do seu plano.</p>
+                    </div>
+                    <span className="contador-conteudos-estudo">{atividades.filter(item => !item.arquivada_em).length} conteúdos</span>
+                  </div>
+
+                  {atividades.filter(item => !item.arquivada_em).length > 0 ? (
+                    <div className="grade-conteudos-estudo">
+                      {atividades.filter(item => !item.arquivada_em).map(atividade => (
+                        <article className={`cartao-conteudo-estudo ${atividadeMaterialSelecionada?.id === atividade.id ? 'selecionado' : ''}`} key={atividade.id}>
+                          <div className="icone-conteudo-estudo" aria-hidden="true">▤</div>
+                          <div className="dados-conteudo-estudo">
+                            <span>{materias.find(materia => materia.id === atividade.materia_id)?.nome || 'Jornada de aprendizagem'}</span>
+                            <h4>{atividade.titulo}</h4>
+                            <p>{atividade.conteudo || 'Conteúdo de estudo organizado no seu plano.'}</p>
+                          </div>
+                          <button type="button" onClick={() => abrirMaterialEstudo(atividade)}>
+                            {atividadeMaterialSelecionada?.id === atividade.id ? 'Conteúdo selecionado' : 'Abrir conteúdo'}
+                          </button>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="estado-vazio-estudos">
+                      <span aria-hidden="true">▤</span>
+                      <h3>Seu espaço está pronto para começar</h3>
+                      <p>Quando você adicionar atividades ao Plano de Estudos, elas aparecerão aqui para receber materiais de aprendizagem.</p>
+                      <button type="button" onClick={() => navegarPagina('atividades')}>Ir para Plano de Estudos</button>
+                    </div>
+                  )}
+                </section>
+
+                <section className="painel-material-estudo" aria-labelledby="titulo-material-estudo">
+                  {!atividadeMaterialSelecionada ? (
+                    <div className="convite-material-estudo">
+                      <span aria-hidden="true">✦</span>
+                      <h3>Seu próximo aprendizado começa aqui</h3>
+                      <p>Selecione um conteúdo ao lado para consultar o material salvo ou preparar uma aula com apoio da IA.</p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="cabecalho-material-estudo">
+                        <div>
+                          <span className="etiqueta-estudos">MATERIAL DE APRENDIZAGEM</span>
+                          <h3 id="titulo-material-estudo">{atividadeMaterialSelecionada.titulo}</h3>
+                          <p>{materias.find(materia => materia.id === atividadeMaterialSelecionada.materia_id)?.nome || 'Seu plano de estudos'}</p>
+                        </div>
+                        <button type="button" className="botao-fechar-material" onClick={() => {
+                          setAtividadeMaterialSelecionada(null)
+                          setMaterialEstudo(null)
+                          setAnotacoesMaterial('')
+                          setErroMaterial('')
+                        }}>Fechar</button>
+                      </div>
+
+                      {carregandoMaterial && <p className="estado-carregamento-material">Consultando seu material salvo...</p>}
+                      {erroMaterial && <p className="mensagem-erro-material" role="alert">{erroMaterial}</p>}
+
+                      {!carregandoMaterial && !materialEstudo && (
+                        <div className="estado-vazio-material">
+                          <span aria-hidden="true">✧</span>
+                          <h4>Vamos preparar este conteúdo?</h4>
+                          <p>A IA vai organizar uma explicação, objetivos de aprendizagem, exemplos, resumo e referências para aprofundar.</p>
+                          <button type="button" className="botao-gerar-material" onClick={gerarMaterialEstudo} disabled={gerandoMaterial}>
+                            {gerandoMaterial ? 'Preparando sua aula...' : 'Gerar material de estudo'}
+                          </button>
+                        </div>
+                      )}
+
+                      {materialEstudo && (
+                        <div className="conteudo-material-estudo">
+                          <section className="secao-conteudo-aula">
+                            <span className="rotulo-secao-material">01 · APRENDER</span>
+                            <h4>Explicação</h4>
+                            <div className="texto-material-estudo">{materialEstudo.explicacao}</div>
+                          </section>
+
+                          <section className="secao-conteudo-aula">
+                            <span className="rotulo-secao-material">02 · OBJETIVOS</span>
+                            <h4>O que você vai aprender</h4>
+                            <ul className="lista-objetivos-material">
+                              {(materialEstudo.objetivos || []).map((objetivo, indice) => <li key={indice}>{objetivo}</li>)}
+                            </ul>
+                          </section>
+
+                          <section className="secao-conteudo-aula">
+                            <span className="rotulo-secao-material">03 · NA PRÁTICA</span>
+                            <h4>Exemplos</h4>
+                            <div className="grade-exemplos-material">
+                              {(materialEstudo.exemplos || []).map((exemplo, indice) => (
+                                <article className="exemplo-material-estudo" key={indice}>
+                                  <strong>{exemplo.titulo}</strong>
+                                  <p>{exemplo.descricao}</p>
+                                </article>
+                              ))}
+                            </div>
+                          </section>
+
+                          <section className="secao-conteudo-aula resumo-material-estudo">
+                            <span className="rotulo-secao-material">04 · RELEMBRAR</span>
+                            <h4>Resumo</h4>
+                            <div className="texto-material-estudo">{materialEstudo.resumo}</div>
+                          </section>
+
+                          <section className="secao-conteudo-aula">
+                            <span className="rotulo-secao-material">05 · APROFUNDAR</span>
+                            <h4>Onde continuar estudando</h4>
+                            <div className="referencias-material-estudo">
+                              {(materialEstudo.referencias || []).map((referencia, indice) => (
+                                <article key={indice}>
+                                  <strong>{referencia.titulo}</strong>
+                                  {referencia.instituicao && <p>{referencia.instituicao}</p>}
+                                  {referencia.motivo && <p>{referencia.motivo}</p>}
+                                  {referencia.url && <a href={referencia.url} target="_blank" rel="noopener noreferrer">Acessar referência ↗</a>}
+                                  {referencia.como_encontrar && <p>Pesquise por: {referencia.como_encontrar}</p>}
+                                </article>
+                              ))}
+                            </div>
+                          </section>
+
+                          <section className="secao-conteudo-aula anotacoes-material-estudo">
+                            <span className="rotulo-secao-material">06 · SEU REGISTRO</span>
+                            <h4>Minhas anotações</h4>
+                            <p>Guarde dúvidas, ideias e pontos importantes para revisar depois.</p>
+                            <textarea value={anotacoesMaterial} onChange={evento => setAnotacoesMaterial(evento.target.value)} maxLength={20000} rows={6} placeholder="Escreva suas anotações aqui..." />
+                            <div className="acoes-material-estudo">
+                              <button type="button" className="botao-gerar-material" onClick={salvarAnotacoesMaterial} disabled={salvandoAnotacoesMaterial}>
+                                {salvandoAnotacoesMaterial ? 'Salvando...' : 'Salvar anotações'}
+                              </button>
+                              <button type="button" className="botao-regenerar-material" onClick={gerarMaterialEstudo} disabled={gerandoMaterial}>
+                                {gerandoMaterial ? 'Atualizando...' : 'Gerar material novamente'}
+                              </button>
+                            </div>
+                          </section>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </section>
+              </div>
             </section>
           )}
 
