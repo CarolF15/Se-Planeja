@@ -26,7 +26,7 @@ const autenticarToken = require('./auth');
 // Importa a função de cálculo de prioridade.
 const calcularPrioridade = require('./priorizacao');
 
-// Importa a função de geração de questões com Gemini.
+// Importa a função de geração de questões com Groq.
 const gerarQuestoes = require('./questoes');
 const {
     gerarConteudoEstudo,
@@ -2108,7 +2108,7 @@ app.get('/teste-banco', async (req, res) => {
 
 
 // ==========================================
-// GERAR EXERCÍCIOS COM GEMINI
+// GERAR EXERCÍCIOS COM GROQ
 // ==========================================
 
 app.post('/atividades/conteudo/sugerir', autenticarToken, async (req, res) => {
