@@ -2486,12 +2486,19 @@ app.post('/atividades/:id/exercicios/gerar', autenticarToken, async (req, res) =
 
         // Verifica se a atividade pertence à usuária.
         const atividade = await pool.query(
-            `SELECT atividades.id, atividades.conteudo, materias.nome
+            `SELECT atividades.id, atividades.conteudo, materias.nome,
+                    materiais_estudo.explicacao AS material_explicacao,
+                    materiais_estudo.exemplos AS material_exemplos,
+                    materiais_estudo.resumo AS material_resumo
              FROM atividades
              INNER JOIN materias
                 ON atividades.materia_id = materias.id
+             LEFT JOIN materiais_estudo
+                ON materiais_estudo.atividade_id = atividades.id
+               AND materiais_estudo.usuario_id = $2
              WHERE atividades.id = $1
              AND atividades.arquivada_em IS NULL
+             AND atividades.usuario_id = $2
              AND materias.usuario_id = $2`,
             [atividadeId, usuarioId]
         );
@@ -2502,16 +2509,29 @@ app.post('/atividades/:id/exercicios/gerar', autenticarToken, async (req, res) =
             });
         }
 
-        if (!atividade.rows[0].conteudo) {
+        const dadosAtividade = atividade.rows[0];
+        const materialEstudo = dadosAtividade.material_explicacao
+            ? [
+                dadosAtividade.material_explicacao,
+                ...(Array.isArray(dadosAtividade.material_exemplos)
+                    ? dadosAtividade.material_exemplos.map(exemplo =>
+                        `${exemplo.titulo}: ${exemplo.descricao}`
+                    )
+                    : []),
+                dadosAtividade.material_resumo || ''
+            ].filter(Boolean).join('\n\n')
+            : dadosAtividade.conteudo;
+
+        if (!materialEstudo || !materialEstudo.trim()) {
             return res.status(400).json({
-                mensagem: 'Cadastre o conteúdo da atividade antes de gerar exercícios.'
+                mensagem: 'Cadastre o conteúdo da atividade ou gere seu material de estudo antes de criar as práticas.'
             });
         }
 
-        // Solicita cinco questões ao Gemini.
+        // As questões são elaboradas com base no material salvo da atividade.
         const questoes = await gerarQuestoes(
-            atividade.rows[0].nome,
-            atividade.rows[0].conteudo
+            dadosAtividade.nome,
+            materialEstudo
         );
 
         // Cria a tentativa.
