@@ -135,11 +135,13 @@ function AjudaContextual({ area, onFechar }) {
           <h2 id="ajuda-area-titulo">Como usar: {ajuda.titulo}</h2>
           <p>Veja a tela e siga o passo a passo para aproveitar os recursos desta área.</p>
         </div>
-        <img
-          className="ajuda-visual-imagem"
-          src={`/manual/${area}.png`}
-          alt={`Captura da página ${ajuda.titulo} do Se Planeja`}
-        />
+        {area !== 'manual' && (
+          <img
+            className="ajuda-visual-imagem"
+            src={`/manual/${area}.png`}
+            alt={`Captura da página ${ajuda.titulo} do Se Planeja`}
+          />
+        )}
         <div className="ajuda-visual-conteudo">
           <h3>Passo a passo</h3>
           <ol>{ajuda.passos.map((passo, indice) => (
