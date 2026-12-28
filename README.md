@@ -1,63 +1,73 @@
 # Se Planeja
 
-> **Seu caminho, seu ritmo, suas conquistas.**
+**Sistema de Organização de Estudos**
 
-O **Se Planeja** é uma plataforma de organização de estudos criada de mulher para mulher. Ela ajuda mulheres a transformar objetivos de aprendizagem em um planejamento possível de acompanhar, respeitando a rotina e a disponibilidade de cada estudante.
+*Seu caminho, seu ritmo, suas conquistas.*
 
-## Acesse o projeto
+---
+
+## Sobre o projeto
+
+O Se Planeja é uma plataforma de organização de estudos criada de mulher para mulher. Seu objetivo é apoiar mulheres que desejam aprender, desenvolver novas habilidades e alcançar seus objetivos, independentemente da área de estudo.
+
+A plataforma reúne recursos de organização, planejamento e acompanhamento para ajudar cada estudante a transformar seus objetivos em etapas possíveis de realizar, considerando sua rotina e disponibilidade.
+
+O projeto nasceu da minha experiência pessoal ao tentar conciliar os estudos com outras responsabilidades durante uma transição de carreira. Essa vivência motivou a criação de uma solução que pudesse apoiar também outras mulheres em diferentes jornadas de aprendizagem.
+
+## Acesso à aplicação
 
 - **Aplicação:** https://143.95.4.115
 - **Repositório:** https://github.com/CarolF15/Se-Planeja
-- **Pitch:** vídeo de apresentação será disponibilizado neste espaço.
+- **Vídeo de apresentação:** link será incluído após a publicação do pitch.
 
-### Acesso para demonstração
+### Conta para demonstração
 
-Use a conta abaixo para conhecer as funcionalidades da plataforma:
+As credenciais abaixo permitem acessar a aplicação para avaliação:
 
-| Campo | Acesso |
+| Campo | Credencial |
 |---|---|
 | E-mail | `carol.demo@seplaneja.com` |
 | Senha | `123456` |
 
-> Esta é uma conta destinada à avaliação e demonstração do projeto. Utilize somente os dados fictícios disponíveis nela. As credenciais poderão ser alteradas ou desativadas após o período de avaliação.
+Esta conta é destinada exclusivamente à demonstração do projeto. Os dados disponíveis nela são de teste. Recomenda-se não inserir informações pessoais.
 
-## O que é possível fazer
+## Funcionalidades
 
-- **Organizar matérias:** cadastrar e gerenciar assuntos que deseja estudar.
-- **Planejar atividades:** registrar tarefas, prazos, nível de dificuldade e tempo estimado.
-- **Definir disponibilidade:** informar quanto tempo pode dedicar aos estudos em cada dia da semana.
-- **Gerar cronogramas:** organizar atividades considerando disponibilidade, prazo, dificuldade e tempo estimado.
-- **Praticar:** gerar exercícios com apoio de inteligência artificial, responder questões e consultar correção e explicações.
-- **Acompanhar a evolução:** consultar resultados e histórico de tentativas.
+- **Cadastro e organização de matérias:** criação e gerenciamento dos assuntos que deseja estudar.
+- **Gerenciamento de atividades:** registro de tarefas com prazo, dificuldade e tempo estimado.
+- **Disponibilidade de estudo:** configuração dos dias e horários disponíveis durante a semana.
+- **Geração de cronograma:** distribuição das atividades considerando disponibilidade, prazo, dificuldade e tempo estimado.
+- **Exercícios com inteligência artificial:** geração de questões, envio de respostas, correção e explicações.
+- **Acompanhamento da evolução:** consulta ao histórico de tentativas e resultados.
 
-## Tecnologias
+## Tecnologias utilizadas
 
 | Camada | Tecnologias |
 |---|---|
 | Frontend | React, JavaScript, Vite e CSS |
 | Backend | Node.js e Express |
 | Banco de dados | PostgreSQL |
-| Autenticação | JWT |
+| Autenticação | JSON Web Token (JWT) |
 | Inteligência artificial | API Groq |
 | Versionamento | Git e GitHub |
 
-## Como executar localmente
+## Executar localmente
 
 ### Pré-requisitos
 
-- Node.js compatível com Vite 8
-- PostgreSQL
-- Chave de API da Groq para os recursos de inteligência artificial
+- Node.js compatível com Vite 8;
+- PostgreSQL;
+- Chave de API da Groq para os recursos de inteligência artificial.
 
-### 1. Configure o backend
+### Configuração do backend
 
-No terminal, acesse a pasta `Backend`:
+No terminal, acesse a pasta `Backend` e instale as dependências:
 
 ```bash
 npm install
 ```
 
-Crie um arquivo `.env` nessa pasta:
+Crie um arquivo `.env` dentro da pasta `Backend`, com as configurações do seu ambiente:
 
 ```env
 DB_HOST=localhost
@@ -70,28 +80,31 @@ JWT_SECRET=gere_um_segredo_forte
 PORT=3001
 ```
 
-Substitua os valores de exemplo pelos dados do seu ambiente. Não publique o arquivo `.env`, chaves de API ou senhas.
+Crie o banco de dados PostgreSQL e configure sua estrutura. Os scripts disponíveis em `Backend/migrations/` correspondem a migrações incrementais e devem ser aplicados ao banco conforme a estrutura inicial utilizada no ambiente.
 
-Crie um banco PostgreSQL e prepare a estrutura necessária. Execute, na ordem adequada ao banco, os scripts SQL disponíveis em `Backend/migrations/`. O repositório contém migrações incrementais; elas não substituem a criação de uma estrutura inicial de banco que já exista no ambiente de desenvolvimento do projeto.
-
-Inicie o backend:
+Inicie o servidor:
 
 ```bash
 node server.js
 ```
 
-Por padrão, a API utiliza a porta `3001`.
+Por padrão, o backend utiliza a porta `3001`.
 
-### 2. Configure o frontend
+### Configuração do frontend
 
-Em outro terminal, acesse `Frontend/Frontend`:
+Em outro terminal, acesse a pasta `Frontend/Frontend` e instale as dependências:
 
 ```bash
 npm install
+```
+
+Inicie o ambiente de desenvolvimento:
+
+```bash
 npm run dev
 ```
 
-O Vite informará o endereço local para abrir no navegador.
+O Vite informará o endereço local para acessar a aplicação pelo navegador.
 
 Para gerar a versão de produção:
 
@@ -99,20 +112,20 @@ Para gerar a versão de produção:
 npm run build
 ```
 
-> A URL da API deve corresponder ao ambiente em que o frontend será executado. A configuração utilizada para desenvolvimento local pode precisar ser ajustada em uma publicação própria.
+A URL da API utilizada pelo frontend deve corresponder ao ambiente em que a aplicação será executada. A configuração de desenvolvimento local pode exigir ajustes para outros ambientes.
+
+**Segurança:** não compartilhe nem envie ao repositório o arquivo `.env`, senhas de banco de dados, tokens ou chaves de API.
 
 ## Documentação
 
-- [Manual do usuário](MANUAL_DO_USUARIO.md): orientações para utilizar as funcionalidades.
-- [Roteiro do pitch](docs/ROTEIRO_PITCH.md): estrutura da apresentação do projeto.
+- [Manual do usuário](MANUAL_DO_USUARIO.md): orientações para utilizar as funcionalidades da plataforma.
+- [Roteiro do pitch](docs/ROTEIRO_PITCH.md): estrutura e preparação da apresentação.
 
-A própria aplicação também oferece tour guiado, ajuda contextual e manual do usuário.
+A aplicação também disponibiliza tour guiado, ajuda contextual e manual do usuário.
 
-## Sobre o desenvolvimento
+## Desenvolvimento do projeto
 
-O projeto nasceu da minha experiência pessoal ao tentar organizar os estudos durante uma transição de carreira. A dificuldade de lidar com muitos conteúdos, prioridades e pouco tempo disponível inspirou a criação de uma ferramenta que pudesse apoiar outras mulheres em diferentes jornadas de aprendizagem.
-
-O desenvolvimento também foi uma oportunidade de aprender e aplicar conhecimentos de desenvolvimento web, banco de dados, autenticação e integração com inteligência artificial.
+O Se Planeja foi desenvolvido como uma iniciativa para transformar uma dificuldade real de organização dos estudos em uma ferramenta prática. Durante o desenvolvimento, foram aplicados conhecimentos de desenvolvimento web, integração com banco de dados, autenticação e serviços de inteligência artificial.
 
 ---
 
