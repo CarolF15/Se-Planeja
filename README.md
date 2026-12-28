@@ -51,70 +51,13 @@ Esta conta é destinada exclusivamente à demonstração do projeto. Os dados di
 | Inteligência artificial | API Groq |
 | Versionamento | Git e GitHub |
 
-## Executar localmente
+## Código-fonte
 
-### Pré-requisitos
-
-- Node.js compatível com Vite 8;
-- PostgreSQL;
-- Chave de API da Groq para os recursos de inteligência artificial.
-
-### Configuração do backend
-
-No terminal, acesse a pasta `Backend` e instale as dependências:
+Para obter o projeto, clone o repositório:
 
 ```bash
-npm install
+git clone https://github.com/CarolF15/Se-Planeja.git
 ```
-
-Crie um arquivo `.env` dentro da pasta `Backend`, com as configurações do seu ambiente:
-
-```env
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=nome_do_banco
-DB_USER=usuario_do_banco
-DB_PASSWORD=sua_senha
-GROQ_API_KEY=sua_chave_groq
-JWT_SECRET=gere_um_segredo_forte
-PORT=3001
-```
-
-Crie o banco de dados PostgreSQL e configure sua estrutura. Os scripts disponíveis em `Backend/migrations/` correspondem a migrações incrementais e devem ser aplicados ao banco conforme a estrutura inicial utilizada no ambiente.
-
-Inicie o servidor:
-
-```bash
-node server.js
-```
-
-Por padrão, o backend utiliza a porta `3001`.
-
-### Configuração do frontend
-
-Em outro terminal, acesse a pasta `Frontend/Frontend` e instale as dependências:
-
-```bash
-npm install
-```
-
-Inicie o ambiente de desenvolvimento:
-
-```bash
-npm run dev
-```
-
-O Vite informará o endereço local para acessar a aplicação pelo navegador.
-
-Para gerar a versão de produção:
-
-```bash
-npm run build
-```
-
-A URL da API utilizada pelo frontend deve corresponder ao ambiente em que a aplicação será executada. A configuração de desenvolvimento local pode exigir ajustes para outros ambientes.
-
-**Segurança:** não compartilhe nem envie ao repositório o arquivo `.env`, senhas de banco de dados, tokens ou chaves de API.
 
 ## Documentação
 
