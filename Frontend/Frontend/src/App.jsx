@@ -2333,6 +2333,23 @@ function App() {
 
           </div>
 
+          {/* Vídeo de apresentação do projeto */}
+          <div className="video-apresentacao" style={{ maxWidth: '800px', margin: '32px auto', padding: '0 16px' }}>
+            <h3>Vídeo de apresentação</h3>
+            <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', overflow: 'hidden', borderRadius: '12px' }}>
+              <iframe
+                src="https://www.youtube-nocookie.com/embed/kwqUvCwQl4Y"
+                title="Vídeo de apresentação do Se Planeja"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
+                loading="lazy"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+              />
+            </div>
+            <p><a href="https://youtu.be/kwqUvCwQl4Y" target="_blank" rel="noopener noreferrer">Assistir no YouTube</a></p>
+          </div>
+
           {/* Mensagem final */}
           <div className="mensagem-final">
 
