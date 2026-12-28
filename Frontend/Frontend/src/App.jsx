@@ -73,6 +73,73 @@ function ConfirmationDialog({ confirmation, onCancel, onConfirm }) {
 }
 
 
+const AJUDA_POR_AREA = {
+  painel: { titulo: 'Visão geral', passos: [
+    'Confira os cartões para ver o resumo das jornadas, atividades e progresso.',
+    'Em Seu plano de hoje, veja o que está previsto para estudar e o que já concluiu.',
+    'Use o menu lateral para cadastrar jornadas, montar seu plano ou consultar a agenda.'
+  ] },
+  materias: { titulo: 'Jornadas de aprendizagem', passos: [
+    'Abra o formulário de cadastro e informe o nome da jornada, seu objetivo e nível de conhecimento.',
+    'Escolha como deseja definir os conteúdos da jornada e revise as informações antes de salvar.',
+    'Depois de cadastrar a jornada, vá ao Plano de estudos para organizar suas atividades.'
+  ] },
+  atividades: { titulo: 'Plano de estudos', passos: [
+    'Escolha a jornada e informe seu objetivo para gerar sugestões de atividades, ou use o cadastro manual.',
+    'Revise as sugestões antes de salvar. Confira conteúdo, prazo, dificuldade e tempo estimado.',
+    'Consulte as atividades cadastradas e vá à Agenda de estudos para distribuí-las na sua rotina.'
+  ] },
+  cronograma: { titulo: 'Agenda de estudos', passos: [
+    'Informe os dias e intervalos em que você tem disponibilidade para estudar.',
+    'Salve sua disponibilidade e gere o cronograma para distribuir as atividades.',
+    'Acompanhe as atividades agendadas e marque como concluídas ou reabra quando necessário.'
+  ] },
+  estudos: { titulo: 'Meu espaço de estudos', passos: [
+    'Selecione uma atividade na lista de conteúdos.',
+    'Gere o material de estudo quando ele ainda não estiver disponível e consulte a explicação, os exemplos e o resumo.',
+    'Volte à atividade para consultar o material salvo. Depois, vá a Práticas para testar seus conhecimentos.'
+  ] },
+  exercicios: { titulo: 'Práticas', passos: [
+    'Selecione a atividade que deseja praticar e gere as questões.',
+    'Leia cada questão, marque uma alternativa e envie suas respostas.',
+    'Confira o resultado e as explicações. Consulte Minha evolução para rever o histórico.'
+  ] },
+  progresso: { titulo: 'Minha evolução', passos: [
+    'Consulte o histórico de práticas agrupado por jornada.',
+    'Observe o resultado de cada tentativa para identificar os conteúdos que deseja revisar.',
+    'Para praticar novamente, volte à área de Práticas e selecione uma atividade.'
+  ] },
+  manual: { titulo: 'Manual do usuário', passos: [
+    'Consulte as áreas do aplicativo para entender o fluxo de estudos.',
+    'Para instruções específicas, abra a área desejada e clique em Como usar esta área.'
+  ] }
+}
+
+function AjudaContextual({ area, onFechar }) {
+  const ajuda = AJUDA_POR_AREA[area] || AJUDA_POR_AREA.painel
+  const fecharRef = useRef(null)
+  useEffect(() => {
+    const anterior = document.activeElement
+    fecharRef.current?.focus()
+    return () => { anterior?.focus?.() }
+  }, [])
+  const tratarTecla = evento => {
+    if (evento.key === 'Escape') { evento.preventDefault(); onFechar() }
+    if (evento.key === 'Tab') { evento.preventDefault(); fecharRef.current?.focus() }
+  }
+  return (
+    <div className="confirmacao-overlay" onMouseDown={evento => { if (evento.target === evento.currentTarget) onFechar() }}>
+      <section className="confirmacao-dialogo" role="dialog" aria-modal="true" aria-labelledby="ajuda-area-titulo" onKeyDown={tratarTecla}>
+        <h2 id="ajuda-area-titulo">Como usar: {ajuda.titulo}</h2>
+        <ol>{ajuda.passos.map(passo => <li key={passo}>{passo}</li>)}</ol>
+        <div className="confirmacao-acoes">
+          <button type="button" ref={fecharRef} onClick={onFechar}>Fechar ajuda</button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 const ETAPAS_GUIA = [
   { pagina: 'painel', alvo: '[data-tour="painel"]', titulo: 'Visão geral', texto: 'Este é seu painel. Aqui você acompanha um resumo das jornadas, atividades pendentes e progresso.' },
   { pagina: 'materias', alvo: '[data-tour="materias"]', titulo: 'Jornadas de aprendizagem', texto: 'Cadastre as áreas que deseja aprender. Cada jornada reúne matérias e objetivos de aprendizagem.' },
@@ -143,6 +210,7 @@ function App() {
   const [feedback, setFeedback] = useState(null)
   const [confirmation, setConfirmation] = useState(null)
   const [indiceTour, setIndiceTour] = useState(null)
+  const [ajudaAberta, setAjudaAberta] = useState(false)
   const confirmationResolver = useRef(null)
   const confirmationTrigger = useRef(null)
   const [errosCadastro, setErrosCadastro] = useState({})
@@ -2030,6 +2098,8 @@ function App() {
         />
       )}
 
+      {ajudaAberta && <AjudaContextual area={paginaAtiva} onFechar={() => setAjudaAberta(false)} />}
+
       {/* Tela de login e cadastro */}
       {telaAtual === 'acesso' && (
         <section className="tela-acesso">
@@ -2498,10 +2568,7 @@ function App() {
                 {usuarioLogado?.nome?.charAt(0).toUpperCase() || 'U'}
               </div>
 
-              <button type="button" className="botao-ajuda-contextual" onClick={() => {
-                const indice = ETAPAS_GUIA.findIndex(etapa => etapa.pagina === paginaAtiva)
-                setIndiceTour(indice >= 0 ? indice : 0)
-              }}>Como usar esta área</button>
+              <button type="button" className="botao-ajuda-contextual" onClick={() => setAjudaAberta(true)}>Como usar esta área</button>
               <button
                 type="button"
                 onClick={fazerLogout}
