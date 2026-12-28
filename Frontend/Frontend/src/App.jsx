@@ -73,86 +73,89 @@ function ConfirmationDialog({ confirmation, onCancel, onConfirm }) {
 }
 
 
-const AJUDA_POR_AREA = {
-  painel: { titulo: 'Visão geral', passos: [
-    'Confira os cartões para ver o resumo das jornadas, atividades e progresso.',
-    'Em Seu plano de hoje, veja o que está previsto para estudar e o que já concluiu.',
-    'Use o menu lateral para cadastrar jornadas, montar seu plano ou consultar a agenda.'
+const TUTORIAIS_POR_PAGINA = {
+  painel: { titulo: 'Visão geral', etapas: [
+    { alvo: '.resumo-estudos', titulo: 'Acompanhe seu resumo', texto: 'Estes cartões mostram suas jornadas cadastradas, atividades pendentes e progresso geral.' },
+    { alvo: '.plano-hoje', titulo: 'Veja o que estudar hoje', texto: 'Aqui ficam as atividades previstas para hoje. Quando terminar, use Concluir. Se precisar, você pode reabrir uma atividade.' },
+    { alvo: '.minhas-praticas', titulo: 'Retome suas práticas', texto: 'Este resumo mostra suas práticas recentes. Use Ver histórico completo para consultar todos os resultados.' }
   ] },
-  materias: { titulo: 'Jornadas de aprendizagem', passos: [
-    'Abra o formulário de cadastro e informe o nome da jornada, seu objetivo e nível de conhecimento.',
-    'Escolha como deseja definir os conteúdos da jornada e revise as informações antes de salvar.',
-    'Depois de cadastrar a jornada, vá ao Plano de estudos para organizar suas atividades.'
+  materias: { titulo: 'Jornadas de aprendizagem', etapas: [
+    { alvo: '#materias .secao-cabecalho button', titulo: 'Comece uma jornada', texto: 'Clique em + Nova jornada para abrir o formulário de cadastro.' },
+    { alvo: '#materias', titulo: 'Preencha os dados', texto: 'Informe nome, objetivo, nível de conhecimento e como deseja definir os conteúdos. Depois, clique em Criar jornada.' },
+    { alvo: '.lista-materias', titulo: 'Gerencie suas jornadas', texto: 'As jornadas cadastradas aparecem aqui. Use Editar para atualizar as informações ou a ação de exclusão quando necessário.' }
   ] },
-  atividades: { titulo: 'Plano de estudos', passos: [
-    'Escolha a jornada e informe seu objetivo para gerar sugestões de atividades, ou use o cadastro manual.',
-    'Revise as sugestões antes de salvar. Confira conteúdo, prazo, dificuldade e tempo estimado.',
-    'Consulte as atividades cadastradas e vá à Agenda de estudos para distribuí-las na sua rotina.'
+  atividades: { titulo: 'Plano de estudos', etapas: [
+    { alvo: '#materia-planejamento-ia', titulo: 'Escolha uma jornada', texto: 'Selecione a jornada para a qual deseja organizar atividades. O nível é preenchido automaticamente, mas pode ser ajustado.' },
+    { alvo: '.botao-planejamento-principal', titulo: 'Gere sugestões', texto: 'Descreva o que deseja estudar e clique em Gerar sugestões. Revise as propostas antes de adicioná-las ao plano.' },
+    { alvo: '.lista-atividades-cadastradas', titulo: 'Acompanhe suas atividades', texto: 'As atividades salvas aparecem aqui. Confira conteúdo, prazo, dificuldade e tempo estimado; use as ações disponíveis para editar ou arquivar.' }
   ] },
-  cronograma: { titulo: 'Agenda de estudos', passos: [
-    'Informe os dias e intervalos em que você tem disponibilidade para estudar.',
-    'Salve sua disponibilidade e gere o cronograma para distribuir as atividades.',
-    'Acompanhe as atividades agendadas e marque como concluídas ou reabra quando necessário.'
+  estudos: { titulo: 'Meu espaço de estudos', etapas: [
+    { alvo: '.lista-conteudos-estudo', titulo: 'Escolha um conteúdo', texto: 'Seus conteúdos aparecem nesta lista. Clique em Abrir conteúdo na atividade que deseja estudar.' },
+    { alvo: '.painel-material-estudo', titulo: 'Consulte o material', texto: 'Depois de selecionar uma atividade, o material salvo aparece neste painel. Se ainda não houver material, você poderá solicitar a geração.' },
+    { alvo: '.botao-gerar-material', titulo: 'Prepare seu material', texto: 'Clique em Gerar material de estudo para criar uma explicação organizada, com objetivos, exemplos, resumo e referências.' }
   ] },
-  estudos: { titulo: 'Meu espaço de estudos', passos: [
-    'Selecione uma atividade na lista de conteúdos.',
-    'Gere o material de estudo quando ele ainda não estiver disponível e consulte a explicação, os exemplos e o resumo.',
-    'Volte à atividade para consultar o material salvo. Depois, vá a Práticas para testar seus conhecimentos.'
+  cronograma: { titulo: 'Agenda de estudos', etapas: [
+    { alvo: '.disponibilidade-semanal', titulo: 'Informe seus horários', texto: 'Ajuste os horários de início e fim em cada dia. Você pode adicionar mais de um intervalo por dia.' },
+    { alvo: '.botao-salvar-disponibilidade', titulo: 'Salve sua disponibilidade', texto: 'Depois de preencher os horários, clique em Salvar disponibilidade para registrar sua rotina.' },
+    { alvo: '.botao-gerar-cronograma', titulo: 'Organize sua agenda', texto: 'Clique em Organizar minha agenda para distribuir as atividades conforme o tempo disponível. O resultado aparece na lista abaixo.' }
   ] },
-  exercicios: { titulo: 'Práticas', passos: [
-    'Selecione a atividade que deseja praticar e gere as questões.',
-    'Leia cada questão, marque uma alternativa e envie suas respostas.',
-    'Confira o resultado e as explicações. Consulte Minha evolução para rever o histórico.'
+  exercicios: { titulo: 'Práticas', etapas: [
+    { alvo: '#atividade-exercicios', titulo: 'Selecione uma atividade', texto: 'Escolha o conteúdo que deseja revisar. As questões serão criadas com base na atividade selecionada.' },
+    { alvo: '.secao-materias form button[type="submit"]', titulo: 'Gere as questões', texto: 'Clique em Gerar exercícios. Quando as questões aparecerem, leia cada enunciado e marque uma alternativa.' },
+    { alvo: '.botao-enviar-respostas-exercicio', titulo: 'Envie suas respostas', texto: 'Depois de responder, clique em Enviar respostas para conferir pontuação, gabarito e explicações.' }
   ] },
-  progresso: { titulo: 'Minha evolução', passos: [
-    'Consulte o histórico de práticas agrupado por jornada.',
-    'Observe o resultado de cada tentativa para identificar os conteúdos que deseja revisar.',
-    'Para praticar novamente, volte à área de Práticas e selecione uma atividade.'
-  ] },
-  manual: { titulo: 'Manual do usuário', passos: [
-    'Consulte as áreas do aplicativo para entender o fluxo de estudos.',
-    'Para instruções específicas, abra a área desejada e clique em Como usar esta área.'
+  progresso: { titulo: 'Minha evolução', etapas: [
+    { alvo: '.secao-historico-praticas', titulo: 'Consulte seu histórico', texto: 'Esta página reúne as práticas concluídas. Se ainda não houver tentativas, o histórico ficará vazio até você finalizar a primeira prática.' },
+    { alvo: '.lista-grupos-historico-praticas', titulo: 'Veja os resultados por jornada', texto: 'As tentativas ficam organizadas por jornada. Cada registro representa uma tentativa, inclusive quando você pratica o mesmo conteúdo mais de uma vez.' },
+    { alvo: '.detalhes-historico-pratica', titulo: 'Acompanhe seus resultados', texto: 'Confira o percentual de acertos e a data de cada tentativa. Use essas informações para identificar assuntos que merecem revisão.' }
   ] }
 }
 
 function AjudaContextual({ area, onFechar }) {
-  const ajuda = AJUDA_POR_AREA[area] || AJUDA_POR_AREA.painel
-  const fecharRef = useRef(null)
+  const tutorial = TUTORIAIS_POR_PAGINA[area] || TUTORIAIS_POR_PAGINA.painel
+  const [indice, setIndice] = useState(0)
+  const [posicao, setPosicao] = useState(null)
+  const etapa = tutorial.etapas[indice]
+
   useEffect(() => {
-    const anterior = document.activeElement
-    fecharRef.current?.focus()
-    return () => { anterior?.focus?.() }
-  }, [])
-  const tratarTecla = evento => {
-    if (evento.key === 'Escape') { evento.preventDefault(); onFechar() }
-    if (evento.key === 'Tab') { evento.preventDefault(); fecharRef.current?.focus() }
-  }
+    let ativo = true
+    let frame
+    const localizar = () => {
+      const elemento = document.querySelector(etapa.alvo)
+      if (!elemento) { setPosicao(null); return }
+      elemento.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+      frame = window.requestAnimationFrame(() => {
+        if (!ativo) return
+        const r = elemento.getBoundingClientRect()
+        setPosicao({ top: Math.max(8, r.top - 5), left: Math.max(8, r.left - 5), width: Math.min(r.width + 10, window.innerWidth - 16), height: Math.min(r.height + 10, window.innerHeight - 16) })
+      })
+    }
+    const timer = window.setTimeout(localizar, 100)
+    window.addEventListener('resize', localizar)
+    window.addEventListener('scroll', localizar, true)
+    return () => {
+      ativo = false
+      window.clearTimeout(timer)
+      if (frame) window.cancelAnimationFrame(frame)
+      window.removeEventListener('resize', localizar)
+      window.removeEventListener('scroll', localizar, true)
+    }
+  }, [etapa])
+
   return (
-    <div className="confirmacao-overlay" onMouseDown={evento => { if (evento.target === evento.currentTarget) onFechar() }}>
-      <section className="ajuda-visual-dialogo" role="dialog" aria-modal="true" aria-labelledby="ajuda-area-titulo" onKeyDown={tratarTecla}>
-        <div className="ajuda-visual-cabecalho">
-          <span className="ajuda-visual-etiqueta">GUIA DA PÁGINA</span>
-          <h2 id="ajuda-area-titulo">Como usar: {ajuda.titulo}</h2>
-          <p>Veja a tela e siga o passo a passo para aproveitar os recursos desta área.</p>
-        </div>
-        {area !== 'manual' && (
-          <img
-            className="ajuda-visual-imagem"
-            src={`/manual/${area}.png`}
-            alt={`Captura da página ${ajuda.titulo} do Se Planeja`}
-          />
-        )}
-        <div className="ajuda-visual-conteudo">
-          <h3>Passo a passo</h3>
-          <ol>{ajuda.passos.map((passo, indice) => (
-            <li key={passo}>
-              <span className="ajuda-visual-numero">{indice + 1}</span>
-              <span>{passo}</span>
-            </li>
-          ))}</ol>
-        </div>
-        <div className="confirmacao-acoes">
-          <button type="button" ref={fecharRef} className="confirmacao-confirmar" onClick={onFechar}>Entendi</button>
+    <div className="tour-guia-overlay" role="presentation">
+      {posicao && <div className="tour-guia-destaque" style={{ top: posicao.top, left: posicao.left, width: posicao.width, height: posicao.height }} />}
+      <section className="tour-guia-cartao" role="dialog" aria-modal="true" aria-labelledby="tour-pagina-titulo">
+        <div className="tour-guia-progresso"><span>COMO USAR ESTA PÁGINA</span><span>{indice + 1} de {tutorial.etapas.length}</span></div>
+        <h2 id="tour-pagina-titulo">{etapa.titulo}</h2>
+        <p>{etapa.texto}</p>
+        {!posicao && <small>Este recurso pode não estar visível até que uma etapa anterior seja realizada.</small>}
+        <div className="tour-guia-acoes">
+          <button type="button" className="tour-guia-pular" onClick={onFechar}>Fechar tutorial</button>
+          <div>
+            <button type="button" onClick={() => setIndice(i => Math.max(0, i - 1))} disabled={indice === 0}>Anterior</button>
+            <button type="button" className="tour-guia-avancar" onClick={() => indice === tutorial.etapas.length - 1 ? onFechar() : setIndice(i => i + 1)}>{indice === tutorial.etapas.length - 1 ? 'Concluir' : 'Próximo'}</button>
+          </div>
         </div>
       </section>
     </div>
@@ -3963,17 +3966,16 @@ function App() {
               <div className="cabecalho-manual">
                 <span>GUIA DE CONSULTA</span>
                 <h2>Manual do usuário</h2>
-                <p>Encontre orientações para cada etapa da sua jornada de aprendizagem. Siga as etapas abaixo na ordem sugerida ou consulte a área de que precisa. Para orientações rápidas, use Como usar esta área.</p>
-                <button type="button" onClick={() => { navegarPagina('painel'); setIndiceTour(0) }}>Iniciar tour guiado</button>
+                <p>Consulte as orientações de cada área do Se Planeja. As imagens mostram as telas reais do aplicativo e os passos explicam como utilizar cada recurso.</p>
               </div>
               <div className="grade-manual-usuario">
-                <article><span>01</span><h3>Visão geral</h3><ol><li>Ao entrar, confira os cartões de resumo das jornadas, atividades pendentes, disponibilidade e progresso.</li><li>Em Seu plano de hoje, acompanhe os estudos previstos e os concluídos no dia.</li><li>Use o menu lateral para acessar as demais áreas.</li></ol></article>
-                <article><span>02</span><h3>Jornadas de aprendizagem</h3><ol><li>Abra o formulário de cadastro e dê um nome à jornada, como Desenvolvimento web.</li><li>Descreva o que deseja aprender, selecione seu nível e escolha entre receber sugestões ou montar sua própria jornada.</li><li>Clique em Criar jornada. Na lista, use Editar para atualizar os dados ou Excluir para solicitar a exclusão.</li><li>Em seguida, acesse Plano de estudos para organizar as atividades.</li></ol></article>
-                <article><span>03</span><h3>Plano de estudos</h3><ol><li>Escolha a jornada e informe seu objetivo para solicitar sugestões de atividades com IA, ou utilize o cadastro manual.</li><li>Nas sugestões, revise título, conteúdo, dificuldade, tempo e prazo antes de salvar as selecionadas.</li><li>No cadastro manual, informe o título, a matéria, o conteúdo, o prazo, a dificuldade e o tempo estimado em minutos. Clique em Cadastrar atividade.</li><li>Na lista de atividades, consulte os dados e use as ações disponíveis para editar ou arquivar.</li></ol></article>
-                <article><span>04</span><h3>Agenda de estudos</h3><ol><li>Em Minha disponibilidade, informe os intervalos em que pode estudar em cada dia da semana. Você pode adicionar mais de um intervalo por dia.</li><li>Salve a disponibilidade e gere o cronograma para distribuir as atividades conforme seus horários e prioridades.</li><li>Consulte as datas e durações na lista. Use Concluir quando terminar um estudo ou Reabrir para voltar a deixá-lo pendente.</li><li>Se sua rotina mudar, atualize a disponibilidade e gere novamente o cronograma.</li></ol></article>
-                <article><span>05</span><h3>Meu espaço de estudos</h3><ol><li>Selecione uma atividade em Seus conteúdos.</li><li>Se ainda não houver material, solicite a geração. Consulte a explicação, os exemplos e o resumo.</li><li>O material fica vinculado à atividade para consulta posterior. Revise as referências sugeridas antes de utilizá-las.</li></ol></article>
-                <article><span>06</span><h3>Práticas</h3><ol><li>Selecione a atividade que deseja praticar e solicite a geração das questões.</li><li>Leia as questões e marque uma alternativa em cada uma.</li><li>Envie as respostas para ver o resultado, o gabarito e as explicações.</li></ol></article>
-                <article><span>07</span><h3>Minha evolução</h3><ol><li>Acesse o histórico de práticas agrupado por matéria.</li><li>Confira a atividade, a data e o percentual de acertos de cada tentativa.</li><li>Use os resultados para escolher o que deseja revisar e volte a Práticas quando quiser tentar novamente.</li></ol></article>
+                <article><span>01</span><h3>Visão geral</h3><img className="imagem-manual-pagina" src="/manual/painel.png" alt="Tela Visão geral do Se Planeja" /><ol><li>Ao entrar, confira os cartões de resumo das jornadas, atividades pendentes, disponibilidade e progresso.</li><li>Em Seu plano de hoje, acompanhe os estudos previstos e os concluídos no dia.</li><li>Use o menu lateral para acessar as demais áreas.</li></ol></article>
+                <article><span>02</span><h3>Jornadas de aprendizagem</h3><img className="imagem-manual-pagina" src="/manual/materias.png" alt="Tela Jornadas de aprendizagem do Se Planeja" /><ol><li>Abra o formulário de cadastro e dê um nome à jornada, como Desenvolvimento web.</li><li>Descreva o que deseja aprender, selecione seu nível e escolha entre receber sugestões ou montar sua própria jornada.</li><li>Clique em Criar jornada. Na lista, use Editar para atualizar os dados ou Excluir para solicitar a exclusão.</li><li>Em seguida, acesse Plano de estudos para organizar as atividades.</li></ol></article>
+                <article><span>03</span><h3>Plano de estudos</h3><img className="imagem-manual-pagina" src="/manual/atividades.png" alt="Tela Plano de estudos do Se Planeja" /><ol><li>Escolha a jornada e informe seu objetivo para solicitar sugestões de atividades com IA, ou utilize o cadastro manual.</li><li>Nas sugestões, revise título, conteúdo, dificuldade, tempo e prazo antes de salvar as selecionadas.</li><li>No cadastro manual, informe o título, a matéria, o conteúdo, o prazo, a dificuldade e o tempo estimado em minutos. Clique em Cadastrar atividade.</li><li>Na lista de atividades, consulte os dados e use as ações disponíveis para editar ou arquivar.</li></ol></article>
+                <article><span>04</span><h3>Agenda de estudos</h3><img className="imagem-manual-pagina" src="/manual/cronograma.png" alt="Tela Agenda de estudos do Se Planeja" /><ol><li>Em Minha disponibilidade, informe os intervalos em que pode estudar em cada dia da semana. Você pode adicionar mais de um intervalo por dia.</li><li>Salve a disponibilidade e gere o cronograma para distribuir as atividades conforme seus horários e prioridades.</li><li>Consulte as datas e durações na lista. Use Concluir quando terminar um estudo ou Reabrir para voltar a deixá-lo pendente.</li><li>Se sua rotina mudar, atualize a disponibilidade e gere novamente o cronograma.</li></ol></article>
+                <article><span>05</span><h3>Meu espaço de estudos</h3><img className="imagem-manual-pagina" src="/manual/estudos.png" alt="Tela Meu espaço de estudos do Se Planeja" /><ol><li>Selecione uma atividade em Seus conteúdos.</li><li>Se ainda não houver material, solicite a geração. Consulte a explicação, os exemplos e o resumo.</li><li>O material fica vinculado à atividade para consulta posterior. Revise as referências sugeridas antes de utilizá-las.</li></ol></article>
+                <article><span>06</span><h3>Práticas</h3><img className="imagem-manual-pagina" src="/manual/exercicios.png" alt="Tela Práticas do Se Planeja" /><ol><li>Selecione a atividade que deseja praticar e solicite a geração das questões.</li><li>Leia as questões e marque uma alternativa em cada uma.</li><li>Envie as respostas para ver o resultado, o gabarito e as explicações.</li></ol></article>
+                <article><span>07</span><h3>Minha evolução</h3><img className="imagem-manual-pagina" src="/manual/progresso.png" alt="Tela Minha evolução do Se Planeja" /><ol><li>Acesse o histórico de práticas agrupado por matéria.</li><li>Confira a atividade, a data e o percentual de acertos de cada tentativa.</li><li>Use os resultados para escolher o que deseja revisar e volte a Práticas quando quiser tentar novamente.</li></ol></article>
               </div>
               <p className="nota-manual-usuario">Dica: a geração de materiais e questões depende da disponibilidade do serviço de inteligência artificial. Revise as referências sugeridas antes de utilizá-las.</p>
             </section>
