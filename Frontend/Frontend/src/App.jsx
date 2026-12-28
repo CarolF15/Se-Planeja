@@ -401,7 +401,12 @@ function App() {
       setSenha('')
       setConfirmarSenha('')
 
-      setMensagemCadastro(dados.mensagem)
+      setErrosCadastro({})
+      setErrosLogin({})
+      setEmailLogin(email)
+      setSenhaLogin('')
+      setMensagemCadastro(dados.mensagem || 'Cadastro realizado com sucesso! Faça login para continuar.')
+      setTelaAtual('acesso')
 
     } catch (erro) {
       console.error('Erro ao cadastrar:', erro)
@@ -2028,7 +2033,11 @@ function App() {
               Entre na sua conta para continuar sua jornada.
             </p>
 
-            <form onSubmit={fazerLogin}>
+            {mensagemCadastro && (
+              <p className="mensagem-sucesso" role="status">{mensagemCadastro}</p>
+            )}
+
+            <form onSubmit={evento => { setMensagemCadastro(''); fazerLogin(evento) }}>
               <label htmlFor="email-login">E-mail</label>
               <input
                 type="email"
@@ -2095,11 +2104,6 @@ function App() {
 
             <form onSubmit={evento => { evento.preventDefault(); cadastrarUsuario() }}>
 
-              {mensagemCadastro && (
-                <p className="mensagem-sucesso">
-                  {mensagemCadastro}
-                </p>
-              )}
               <label htmlFor="nome-cadastro">Nome completo</label>
               <input
                 type="text"
