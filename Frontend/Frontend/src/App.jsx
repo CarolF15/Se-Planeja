@@ -416,7 +416,10 @@ function App() {
   // Exibe o sucesso no cadastro antes de redirecionar para o login.
   useEffect(() => {
     if (telaAtual !== 'cadastro' || !mensagemCadastro) return undefined
-    const timer = window.setTimeout(() => setTelaAtual('acesso'), 2500)
+    const timer = window.setTimeout(() => {
+      setMensagemCadastro('')
+      setTelaAtual('acesso')
+    }, 2500)
     return () => window.clearTimeout(timer)
   }, [telaAtual, mensagemCadastro])
 
@@ -2039,10 +2042,6 @@ function App() {
               Entre na sua conta para continuar sua jornada.
             </p>
 
-            {mensagemCadastro && (
-              <p className="mensagem-sucesso" role="status">{mensagemCadastro}</p>
-            )}
-
             <form onSubmit={evento => { setMensagemCadastro(''); fazerLogin(evento) }}>
               <label htmlFor="email-login">E-mail</label>
               <input
@@ -2107,6 +2106,10 @@ function App() {
             <p>
               Crie sua conta e comece a organizar sua jornada.
             </p>
+
+            {mensagemCadastro && (
+              <p className="mensagem-sucesso" role="status">{mensagemCadastro}</p>
+            )}
 
             <form onSubmit={evento => { evento.preventDefault(); cadastrarUsuario() }}>
 
