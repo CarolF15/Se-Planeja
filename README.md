@@ -62,7 +62,6 @@ git clone https://github.com/CarolF15/Se-Planeja.git
 ## Documentação
 
 - [Manual do usuário](MANUAL_DO_USUARIO.md): orientações para utilizar as funcionalidades da plataforma.
-- [Roteiro do pitch](docs/ROTEIRO_PITCH.md): estrutura e preparação da apresentação.
 
 A aplicação também disponibiliza tour guiado, ajuda contextual e manual do usuário.
 
