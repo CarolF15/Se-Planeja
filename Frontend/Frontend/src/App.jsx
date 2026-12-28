@@ -2275,8 +2275,8 @@ function App() {
                 <span className="numero-funcionalidade">02</span>
                 <h4>Definir prioridades</h4>
                 <p>
-                  Identifique o que precisa de mais atenção considerando
-                  prazos, dificuldades e tempo estimado de cada atividade.
+                  Organize suas atividades considerando prazos,
+                  dificuldades e tempo estimado.
                 </p>
               </article>
 
@@ -2284,8 +2284,8 @@ function App() {
                 <span className="numero-funcionalidade">03</span>
                 <h4>Planejar sua rotina</h4>
                 <p>
-                  Gere um cronograma de estudos considerando os dias
-                  e horários que você tem disponíveis.
+                  Monte um cronograma com base nos dias
+                  e horários disponíveis.
                 </p>
               </article>
 
@@ -2293,8 +2293,7 @@ function App() {
                 <span className="numero-funcionalidade">04</span>
                 <h4>Aprender e praticar</h4>
                 <p>
-                  Gere materiais de estudo com explicações, objetivos,
-                  exemplos e referências. Depois, pratique com questões
+                  Gere materiais de estudo e pratique com questões
                   relacionadas às suas atividades.
                 </p>
               </article>
@@ -2303,8 +2302,8 @@ function App() {
                 <span className="numero-funcionalidade">05</span>
                 <h4>Acompanhar sua evolução</h4>
                 <p>
-                  Consulte seu desempenho e identifique
-                  o que precisa ser revisado.
+                  Consulte seu desempenho e acompanhe
+                  seu progresso nos estudos.
                 </p>
               </article>
 
@@ -2312,7 +2311,7 @@ function App() {
                 <span className="numero-funcionalidade">06</span>
                 <h4>Reorganizar seus estudos</h4>
                 <p>
-                  Ajuste seu planejamento quando sua rotina mudar
+                  Adapte seu planejamento quando sua rotina mudar
                   ou surgirem imprevistos.
                 </p>
               </article>
