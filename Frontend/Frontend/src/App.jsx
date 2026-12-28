@@ -87,12 +87,12 @@ const TUTORIAIS_POR_PAGINA = {
   atividades: { titulo: 'Plano de estudos', etapas: [
     { alvo: '#materia-planejamento-ia', titulo: 'Escolha uma jornada', texto: 'Selecione a jornada para a qual deseja organizar atividades. O nível é preenchido automaticamente, mas pode ser ajustado.' },
     { alvo: '.botao-planejamento-principal', titulo: 'Gere sugestões', texto: 'Descreva o que deseja estudar e clique em Gerar sugestões. Revise as propostas antes de adicioná-las ao plano.' },
-    { alvo: '.lista-atividades-cadastradas', titulo: 'Acompanhe suas atividades', texto: 'As atividades salvas aparecem aqui. Confira conteúdo, prazo, dificuldade e tempo estimado; use as ações disponíveis para editar ou arquivar.' }
+    { alvo: '.secao-atividades', titulo: 'Acompanhe suas atividades', texto: 'As atividades salvas aparecem aqui. Confira conteúdo, prazo, dificuldade e tempo estimado; use as ações disponíveis para editar ou arquivar.' }
   ] },
   estudos: { titulo: 'Meu espaço de estudos', etapas: [
     { alvo: '.lista-conteudos-estudo', titulo: 'Escolha um conteúdo', texto: 'Seus conteúdos aparecem nesta lista. Clique em Abrir conteúdo na atividade que deseja estudar.' },
     { alvo: '.painel-material-estudo', titulo: 'Consulte o material', texto: 'Depois de selecionar uma atividade, o material salvo aparece neste painel. Se ainda não houver material, você poderá solicitar a geração.' },
-    { alvo: '.botao-gerar-material', titulo: 'Prepare seu material', texto: 'Clique em Gerar material de estudo para criar uma explicação organizada, com objetivos, exemplos, resumo e referências.' }
+    { alvo: '.painel-material-estudo', titulo: 'Prepare seu material', texto: 'Clique em Gerar material de estudo para criar uma explicação organizada, com objetivos, exemplos, resumo e referências.' }
   ] },
   cronograma: { titulo: 'Agenda de estudos', etapas: [
     { alvo: '.disponibilidade-semanal', titulo: 'Informe seus horários', texto: 'Ajuste os horários de início e fim em cada dia. Você pode adicionar mais de um intervalo por dia.' },
@@ -102,7 +102,7 @@ const TUTORIAIS_POR_PAGINA = {
   exercicios: { titulo: 'Práticas', etapas: [
     { alvo: '#atividade-exercicios', titulo: 'Selecione uma atividade', texto: 'Escolha o conteúdo que deseja revisar. As questões serão criadas com base na atividade selecionada.' },
     { alvo: '.secao-materias form button[type="submit"]', titulo: 'Gere as questões', texto: 'Clique em Gerar exercícios. Quando as questões aparecerem, leia cada enunciado e marque uma alternativa.' },
-    { alvo: '.botao-enviar-respostas-exercicio', titulo: 'Envie suas respostas', texto: 'Depois de responder, clique em Enviar respostas para conferir pontuação, gabarito e explicações.' }
+    { alvo: '.secao-materias', titulo: 'Envie suas respostas', texto: 'Depois de responder, clique em Enviar respostas para conferir pontuação, gabarito e explicações.' }
   ] },
   progresso: { titulo: 'Minha evolução', etapas: [
     { alvo: '.secao-historico-praticas', titulo: 'Consulte seu histórico', texto: 'Esta página reúne as práticas concluídas. Se ainda não houver tentativas, o histórico ficará vazio até você finalizar a primeira prática.' },
