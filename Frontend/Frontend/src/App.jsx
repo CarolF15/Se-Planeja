@@ -129,11 +129,28 @@ function AjudaContextual({ area, onFechar }) {
   }
   return (
     <div className="confirmacao-overlay" onMouseDown={evento => { if (evento.target === evento.currentTarget) onFechar() }}>
-      <section className="confirmacao-dialogo" role="dialog" aria-modal="true" aria-labelledby="ajuda-area-titulo" onKeyDown={tratarTecla}>
-        <h2 id="ajuda-area-titulo">Como usar: {ajuda.titulo}</h2>
-        <ol>{ajuda.passos.map(passo => <li key={passo}>{passo}</li>)}</ol>
+      <section className="ajuda-visual-dialogo" role="dialog" aria-modal="true" aria-labelledby="ajuda-area-titulo" onKeyDown={tratarTecla}>
+        <div className="ajuda-visual-cabecalho">
+          <span className="ajuda-visual-etiqueta">GUIA DA PÁGINA</span>
+          <h2 id="ajuda-area-titulo">Como usar: {ajuda.titulo}</h2>
+          <p>Veja a tela e siga o passo a passo para aproveitar os recursos desta área.</p>
+        </div>
+        <img
+          className="ajuda-visual-imagem"
+          src={`/manual/${area}.png`}
+          alt={`Captura da página ${ajuda.titulo} do Se Planeja`}
+        />
+        <div className="ajuda-visual-conteudo">
+          <h3>Passo a passo</h3>
+          <ol>{ajuda.passos.map((passo, indice) => (
+            <li key={passo}>
+              <span className="ajuda-visual-numero">{indice + 1}</span>
+              <span>{passo}</span>
+            </li>
+          ))}</ol>
+        </div>
         <div className="confirmacao-acoes">
-          <button type="button" ref={fecharRef} className="confirmacao-confirmar" onClick={onFechar}>Fechar ajuda</button>
+          <button type="button" ref={fecharRef} className="confirmacao-confirmar" onClick={onFechar}>Entendi</button>
         </div>
       </section>
     </div>
@@ -2540,8 +2557,8 @@ function App() {
           </nav>
 
           <div className="menu-ajuda">
-            <button type="button" className="botao-menu-como-usar" onClick={() => { navegarPagina('painel'); setIndiceTour(0) }}>
-              <span aria-hidden="true">✦</span> Como usar
+            <button type="button" className="botao-menu-como-usar" onClick={() => setAjudaAberta(true)}>
+              <span aria-hidden="true">✦</span> Como usar esta página
             </button>
             <button type="button" className="botao-menu-manual" onClick={() => navegarPagina('manual')}>
               <span aria-hidden="true">▤</span> Manual do usuário
@@ -2568,7 +2585,6 @@ function App() {
                 {usuarioLogado?.nome?.charAt(0).toUpperCase() || 'U'}
               </div>
 
-              <button type="button" className="botao-ajuda-contextual" onClick={() => setAjudaAberta(true)}>Como usar esta área</button>
               <button
                 type="button"
                 onClick={fazerLogout}
