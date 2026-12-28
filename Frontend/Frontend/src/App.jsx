@@ -133,7 +133,7 @@ function AjudaContextual({ area, onFechar }) {
         <h2 id="ajuda-area-titulo">Como usar: {ajuda.titulo}</h2>
         <ol>{ajuda.passos.map(passo => <li key={passo}>{passo}</li>)}</ol>
         <div className="confirmacao-acoes">
-          <button type="button" ref={fecharRef} onClick={onFechar}>Fechar ajuda</button>
+          <button type="button" ref={fecharRef} className="confirmacao-confirmar" onClick={onFechar}>Fechar ajuda</button>
         </div>
       </section>
     </div>
