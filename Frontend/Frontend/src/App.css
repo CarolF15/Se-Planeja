@@ -3340,3 +3340,23 @@
   .ajuda-visual-cabecalho h2 { font-size: 1.2rem; }
   .ajuda-visual-imagem { max-height: 34vh; }
 }
+
+
+/* Destaque do tutorial: permite interagir com a área real da página. */
+.tour-guia-overlay { pointer-events: none; }
+.tour-guia-cartao { pointer-events: auto; }
+.tour-guia-destaque { pointer-events: none; }
+.imagem-manual-pagina {
+  display: block;
+  width: 100%;
+  max-height: 250px;
+  margin: 12px 0 16px;
+  object-fit: contain;
+  object-position: top left;
+  background: #fff;
+  border: 1px solid #e8e1e9;
+  border-radius: 9px;
+}
+@media (max-width: 650px) {
+  .imagem-manual-pagina { max-height: 190px; }
+}
