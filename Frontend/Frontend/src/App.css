@@ -3263,3 +3263,80 @@
 .grade-manual-usuario h3 { margin: 7px 0; color: #594b63; font-size: 16px; }
 .grade-manual-usuario p, .nota-manual-usuario { color: #6d6870; font-size: 12px; line-height: 1.7; }
 @media(max-width:650px) { .grade-manual-usuario { grid-template-columns: 1fr; } .tour-guia-cartao { padding: 18px; } .botao-ajuda-contextual { display:none; } }
+
+
+/* Tutorial visual contextual de cada página */
+.ajuda-visual-dialogo {
+  width: min(900px, 100%);
+  max-height: min(90vh, 980px);
+  overflow-y: auto;
+  padding: 26px;
+  color: var(--grafite, #39383d);
+  background: var(--superficie, #faf7f2);
+  border: 1px solid var(--borda, #dfd9ce);
+  border-radius: 18px;
+  box-shadow: 0 18px 55px rgb(20 18 22 / 25%);
+}
+.ajuda-visual-cabecalho { margin-bottom: 18px; }
+.ajuda-visual-etiqueta {
+  color: var(--roxo, #75647f);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.ajuda-visual-cabecalho h2 {
+  margin: 7px 0;
+  color: var(--roxo-texto, #594b63);
+  font-size: 1.45rem;
+}
+.ajuda-visual-cabecalho p {
+  margin: 0;
+  color: #6d6870;
+  line-height: 1.55;
+}
+.ajuda-visual-imagem {
+  display: block;
+  width: 100%;
+  max-height: 48vh;
+  object-fit: contain;
+  object-position: top center;
+  background: #fff;
+  border: 1px solid var(--borda, #dfd9ce);
+  border-radius: 12px;
+}
+.ajuda-visual-conteudo { margin-top: 22px; }
+.ajuda-visual-conteudo h3 {
+  margin: 0 0 14px;
+  color: var(--roxo-texto, #594b63);
+  font-size: 1.05rem;
+}
+.ajuda-visual-conteudo ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ajuda-visual-conteudo li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  line-height: 1.6;
+}
+.ajuda-visual-numero {
+  display: grid;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--roxo, #75647f);
+  font-size: 12px;
+  font-weight: 800;
+}
+@media (max-width: 600px) {
+  .ajuda-visual-dialogo { max-height: 92vh; padding: 18px; }
+  .ajuda-visual-cabecalho h2 { font-size: 1.2rem; }
+  .ajuda-visual-imagem { max-height: 34vh; }
+}
