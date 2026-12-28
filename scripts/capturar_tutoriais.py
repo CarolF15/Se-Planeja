@@ -41,7 +41,8 @@ with sync_playwright() as playwright:
 
     for slug, label in PAGES:
         if slug != "painel":
-            page.locator(".menu-navegacao").get_by_role("button", name=label, exact=True).click()
+            # O nome acessível do botão inclui o ícone decorativo; data-tour identifica a página sem ambiguidade.
+            page.locator(f'.menu-navegacao [data-tour="{slug}"]').click()
             page.wait_for_timeout(900)
         page.evaluate("window.scrollTo(0, 0)")
         page.wait_for_timeout(250)
@@ -51,4 +52,4 @@ with sync_playwright() as playwright:
 
     browser.close()
 
-print("\nCapturas concluídas. Revise as imagens antes de adicioná-las ao GitHub.");
+print("\nCapturas concluídas. Revise as imagens antes de adicioná-las ao GitHub.")
