@@ -42,7 +42,10 @@ const PORT = 3001;
 
 // Permite que o frontend acesse o backend.
 app.use(cors({
-    origin: 'http://localhost:5173'
+    origin: [
+        'http://localhost:5173',
+        'https://143.95.4.115'
+    ]
 }));
 
 // Permite receber dados em JSON.
