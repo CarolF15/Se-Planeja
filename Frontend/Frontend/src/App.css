@@ -3360,3 +3360,97 @@
 @media (max-width: 650px) {
   .imagem-manual-pagina { max-height: 190px; }
 }
+
+
+/* Manual do usuário: imagem real ao lado de instruções práticas. */
+.pagina-manual-usuario { gap: 20px; }
+.cabecalho-manual {
+  padding: 24px 28px;
+  background: #f5f1e9;
+  border: 1px solid #e6dfd5;
+}
+.cabecalho-manual h2 { font-size: 25px; }
+.cabecalho-manual p { margin-bottom: 0; font-size: 14px; }
+.lista-manual-usuario { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.lista-manual-usuario article {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(280px, .95fr);
+  align-items: start;
+  gap: 22px;
+  padding: 22px;
+  border: 1px solid #e8e2e9;
+  border-radius: 14px;
+  background: #fff;
+}
+.lista-manual-usuario article > span { grid-column: 1 / -1; }
+.lista-manual-usuario h3 {
+  grid-column: 1 / -1;
+  margin: -15px 0 0;
+  padding-left: 34px;
+  font-size: 19px;
+}
+.conteudo-manual-pagina { display: contents; }
+.imagem-manual-pagina {
+  width: 100%;
+  max-height: none;
+  margin: 0;
+  object-fit: contain;
+  object-position: top left;
+  border-radius: 10px;
+  border-color: #e5e0e7;
+}
+.passos-manual-pagina { padding: 2px 4px; }
+.passos-manual-pagina h4 {
+  margin: 0 0 14px;
+  color: #594b63;
+  font-size: 15px;
+}
+.passos-manual-pagina ol {
+  display: grid;
+  gap: 13px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: passo-manual;
+}
+.passos-manual-pagina li {
+  position: relative;
+  padding-left: 38px;
+  color: #514d53;
+  font-size: 13px;
+  line-height: 1.65;
+  counter-increment: passo-manual;
+}
+.passos-manual-pagina li::before {
+  content: counter(passo-manual);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: #75647f;
+  font-size: 12px;
+  font-weight: 700;
+}
+.nota-manual-usuario {
+  margin: 0;
+  padding: 14px 18px;
+  border-left: 3px solid #a2b3a0;
+  border-radius: 6px;
+  background: #f4f6f1;
+  font-size: 12px;
+}
+@media (max-width: 850px) {
+  .lista-manual-usuario article { grid-template-columns: 1fr; gap: 16px; }
+  .lista-manual-usuario h3 { margin-top: -15px; }
+  .imagem-manual-pagina { max-height: 300px; object-position: top center; }
+}
+@media (max-width: 600px) {
+  .lista-manual-usuario article { padding: 16px; }
+  .cabecalho-manual { padding: 20px; }
+  .cabecalho-manual h2 { font-size: 22px; }
+}
