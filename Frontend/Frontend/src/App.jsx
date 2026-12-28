@@ -405,14 +405,20 @@ function App() {
       setErrosLogin({})
       setEmailLogin(email)
       setSenhaLogin('')
-      setMensagemCadastro(dados.mensagem || 'Cadastro realizado com sucesso! Faça login para continuar.')
-      setTelaAtual('acesso')
+      setMensagemCadastro(dados.mensagem || 'Cadastro realizado com sucesso! Redirecionando para o login...')
 
     } catch (erro) {
       console.error('Erro ao cadastrar:', erro)
       mostrarFeedback('Não foi possível conectar ao servidor.', 'erro')
     }
   }
+
+  // Exibe o sucesso no cadastro antes de redirecionar para o login.
+  useEffect(() => {
+    if (telaAtual !== 'cadastro' || !mensagemCadastro) return undefined
+    const timer = window.setTimeout(() => setTelaAtual('acesso'), 2500)
+    return () => window.clearTimeout(timer)
+  }, [telaAtual, mensagemCadastro])
 
   // Realiza o login da usuária.
   const fazerLogin = async (e) => {
@@ -2152,7 +2158,7 @@ function App() {
               />
               {errosCadastro.confirmarSenha && <p id="erro-confirmar-senha" className="erro-campo-formulario" role="alert">{errosCadastro.confirmarSenha}</p>}
 
-              <button type="submit">
+              <button type="submit" disabled={Boolean(mensagemCadastro)}>
                 Criar minha conta
               </button>
 
@@ -2162,7 +2168,7 @@ function App() {
               Já tem uma conta?{' '}
               <button
                 type="button"
-                onClick={() => setTelaAtual('acesso')}
+                onClick={() => { setMensagemCadastro(''); setTelaAtual('acesso') }}
               >
                 Faça login aqui
               </button>
