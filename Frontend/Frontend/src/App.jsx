@@ -370,7 +370,7 @@ function App() {
 
     try {
       // Envia os dados do formulário para o backend.
-      const resposta = await fetch('http://localhost:3001/usuarios', {
+      const resposta = await fetch('/api/usuarios', {
         method: 'POST',
 
         // Informa que os dados serão enviados em JSON.
@@ -422,7 +422,7 @@ function App() {
 
     try {
       // Envia o e-mail e a senha para o backend.
-      const resposta = await fetch('http://localhost:3001/login', {
+      const resposta = await fetch('/api/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -486,7 +486,7 @@ function App() {
 
     try {
       // Envia o token para o backend validar.
-      const resposta = await fetch('http://localhost:3001/perfil', {
+      const resposta = await fetch('/api/perfil', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -549,7 +549,7 @@ function App() {
   const buscarMaterias = async (token) => {
     try {
       // Solicita as matérias ao backend.
-      const resposta = await fetch('http://localhost:3001/materias', {
+      const resposta = await fetch('/api/materias', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -577,7 +577,7 @@ function App() {
 
   const cadastrarMateria = async (materia, token) => {
     try {
-      const resposta = await fetch('http://localhost:3001/materias', {
+      const resposta = await fetch('/api/materias', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -608,7 +608,7 @@ function App() {
   // Atualiza uma matéria existente.
   const editarMateria = async (id, materia, token) => {
     try {
-      const resposta = await fetch(`http://localhost:3001/materias/${id}`, {
+      const resposta = await fetch(`/api/materias/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -643,7 +643,7 @@ function App() {
     if (!confirmar) return
 
     try {
-      const resposta = await fetch(`http://localhost:3001/materias/${id}`, {
+      const resposta = await fetch(`/api/materias/${id}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -671,7 +671,7 @@ function App() {
   // Busca as atividades cadastradas pela usuária.
   const buscarAtividades = async (token) => {
     try {
-      const resposta = await fetch('http://localhost:3001/atividades', {
+      const resposta = await fetch('/api/atividades', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -720,7 +720,7 @@ function App() {
 
     try {
       const resposta = await fetch(
-        `http://localhost:3001/atividades/${atividadeId}/exercicios/gerar`,
+        `/api/atividades/${atividadeId}/exercicios/gerar`,
         {
           method: 'POST',
           headers: {
@@ -794,7 +794,7 @@ function App() {
     setErroExercicios('')
     try {
       const resposta = await fetch(
-        `http://localhost:3001/tentativas/${tentativaExercicios.tentativa_id}/responder`,
+        `/api/tentativas/${tentativaExercicios.tentativa_id}/responder`,
         {
           method: 'POST',
           headers: {
@@ -855,7 +855,7 @@ function App() {
   // Cadastra uma nova atividade no backend.
   const cadastrarAtividade = async (atividade, token) => {
     try {
-      const resposta = await fetch('http://localhost:3001/atividades', {
+      const resposta = await fetch('/api/atividades', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -885,7 +885,7 @@ function App() {
   // Atualiza uma atividade existente no backend.
   const editarAtividade = async (id, atividade, token, mostrarAlertaSucesso = true) => {
     try {
-      const resposta = await fetch(`http://localhost:3001/atividades/${id}`, {
+      const resposta = await fetch(`/api/atividades/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -926,7 +926,7 @@ function App() {
     }
 
     try {
-      const resposta = await fetch(`http://localhost:3001/cronograma/${cronogramaId}/concluir`, {
+      const resposta = await fetch(`/api/cronograma/${cronogramaId}/concluir`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -969,7 +969,7 @@ function App() {
     if (!confirmar) return false
 
     try {
-      const resposta = await fetch(`http://localhost:3001/atividades/${id}`, {
+      const resposta = await fetch(`/api/atividades/${id}`, {
         method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -1017,7 +1017,7 @@ function App() {
     setCarregandoMaterial(true)
     try {
       const token = localStorage.getItem('token')
-      const resposta = await fetch(`http://localhost:3001/atividades/${atividade.id}/material`, {
+      const resposta = await fetch(`/api/atividades/${atividade.id}/material`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       const dados = await resposta.json()
@@ -1037,7 +1037,7 @@ function App() {
     try {
       const token = localStorage.getItem('token')
       const resposta = await fetch(
-        `http://localhost:3001/atividades/${atividadeMaterialSelecionada.id}/material/gerar`,
+        `/api/atividades/${atividadeMaterialSelecionada.id}/material/gerar`,
         {
           method: 'POST',
           headers: {
@@ -1125,7 +1125,7 @@ function App() {
     setCarregandoSugestaoConteudo(true)
 
     try {
-      const resposta = await fetch('http://localhost:3001/atividades/conteudo/sugerir', {
+      const resposta = await fetch('/api/atividades/conteudo/sugerir', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1213,7 +1213,7 @@ function App() {
 
     try {
       const resposta = await fetch(
-        'http://localhost:3001/atividades/planejamento/sugerir',
+        '/api/atividades/planejamento/sugerir',
         {
           method: 'POST',
           headers: {
@@ -1388,7 +1388,7 @@ function App() {
         let resposta
         let dados
         try {
-          resposta = await fetch('http://localhost:3001/atividades/lote', {
+          resposta = await fetch('/api/atividades/lote', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -1457,7 +1457,7 @@ function App() {
 
         let respostaAtividades
         try {
-          respostaAtividades = await fetch('http://localhost:3001/atividades', {
+          respostaAtividades = await fetch('/api/atividades', {
             headers: {
               'Authorization': `Bearer ${token}`
             }
@@ -1563,7 +1563,7 @@ function App() {
   const buscarDisponibilidade = async (token, atualizarCampos = true, informarFalha = true) => {
     try {
       // Solicita a disponibilidade ao backend.
-      const resposta = await fetch('http://localhost:3001/disponibilidade', {
+      const resposta = await fetch('/api/disponibilidade', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -1622,8 +1622,8 @@ function App() {
 
       // Define a URL conforme a existência do registro.
       const url = disponibilidadeExistente
-        ? `http://localhost:3001/disponibilidade/${disponibilidadeExistente.id}`
-        : 'http://localhost:3001/disponibilidade'
+        ? `/api/disponibilidade/${disponibilidadeExistente.id}`
+        : '/api/disponibilidade'
 
       // Calcula também o total de horas para manter compatibilidade com
       // o backend que valida o campo horas_disponiveis.
@@ -1767,7 +1767,7 @@ function App() {
   const buscarCronograma = async (token) => {
     try {
       // Solicita o cronograma ao backend.
-      const resposta = await fetch('http://localhost:3001/cronograma', {
+      const resposta = await fetch('/api/cronograma', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -1799,7 +1799,7 @@ function App() {
 
   const buscarTentativas = async token => {
     try {
-      const resposta = await fetch('http://localhost:3001/tentativas', {
+      const resposta = await fetch('/api/tentativas', {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -1835,7 +1835,7 @@ function App() {
       })
       if (!disponibilidadeSalva) return
 
-      const resposta = await fetch('http://localhost:3001/cronograma/gerar', {
+      const resposta = await fetch('/api/cronograma/gerar', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -2236,9 +2236,9 @@ function App() {
             </p>
 
             <p>
-              A Se Planeja é um sistema de organização de estudos para
-              mulheres adultas que querem aprender, avançar em seus objetivos
-              e acompanhar sua evolução, em qualquer área do conhecimento.
+              A Se Planeja é um sistema de organização de estudos desenvolvido
+              para mulheres adultas que querem aprender, avançar em seus objetivos
+              e acompanhar sua evolução, respeitando sua rotina e seu próprio ritmo.
             </p>
 
             <p>
@@ -2248,8 +2248,9 @@ function App() {
             </p>
 
             <p>
-              Por isso, a Se Planeja foi pensada para ajudar você
-              a transformar seus objetivos em passos possíveis.
+              Por isso, a Se Planeja ajuda você a transformar seus objetivos
+              em um planejamento organizado, considerando suas prioridades,
+              dificuldades e disponibilidade de tempo.
             </p>
 
           </div>
@@ -2274,8 +2275,8 @@ function App() {
                 <span className="numero-funcionalidade">02</span>
                 <h4>Definir prioridades</h4>
                 <p>
-                  Identifique o que precisa de mais atenção
-                  considerando prazos, dificuldades e tempo disponível.
+                  Identifique o que precisa de mais atenção considerando
+                  prazos, dificuldades e tempo estimado de cada atividade.
                 </p>
               </article>
 
@@ -2283,16 +2284,18 @@ function App() {
                 <span className="numero-funcionalidade">03</span>
                 <h4>Planejar sua rotina</h4>
                 <p>
-                  Gere um cronograma de estudos de acordo
-                  com sua disponibilidade.
+                  Gere um cronograma de estudos considerando os dias
+                  e horários que você tem disponíveis.
                 </p>
               </article>
 
               <article className="cartao-funcionalidade">
                 <span className="numero-funcionalidade">04</span>
-                <h4>Praticar o que aprendeu</h4>
+                <h4>Aprender e praticar</h4>
                 <p>
-                  Utilize exercícios para testar seus conhecimentos.
+                  Gere materiais de estudo com explicações, objetivos,
+                  exemplos e referências. Depois, pratique com questões
+                  relacionadas às suas atividades.
                 </p>
               </article>
 
