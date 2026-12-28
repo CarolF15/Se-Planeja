@@ -18,7 +18,7 @@ O projeto nasceu da minha experiência pessoal ao tentar conciliar os estudos co
 
 - **Aplicação:** https://143.95.4.115
 - **Repositório:** https://github.com/CarolF15/Se-Planeja
-- **Vídeo de apresentação:** link será incluído após a publicação do pitch.
+- **Vídeo de apresentação:** https://youtu.be/kwqUvCwQl4Y
 
 ### Conta para demonstração
 
